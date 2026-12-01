@@ -1,7 +1,7 @@
 #!/bin/bash
 # =============================================================================
 # Feuerwehr Management System - Release-Paket erstellen
-# Packt data/, deploy/ und webapp/ (Stand des letzten Commits) in ein
+# Packt CHANGELOG.md, data/, deploy/ und webapp/ (Stand des letzten Commits) in ein
 # tar.gz für die Übertragung auf den Server.
 #
 # Verwendung:
@@ -40,7 +40,7 @@ info "Ziel:     $ARCHIVE"
 # keine node_modules/dist/.env/Uploads/lokale Reste im Paket)
 # -C sorgt dafür, dass die Pfadspezifikationen relativ zum Repo-Root
 # aufgelöst werden, wie es das Tree-ish "HEAD:${TREE_PATH}" erfordert.
-git -C "$REPO_ROOT" archive --format=tar --prefix="${RELEASE_NAME}/" "HEAD:${TREE_PATH}" -- data deploy webapp \
+git -C "$REPO_ROOT" archive --format=tar --prefix="${RELEASE_NAME}/" "HEAD:${TREE_PATH}" -- CHANGELOG.md data deploy webapp \
   | gzip -9 > "$ARCHIVE"
 
 success "Release-Paket erstellt: $ARCHIVE"

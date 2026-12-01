@@ -25,6 +25,7 @@
 | MySQL | 8.x | Datenbank |
 | Nginx | aktuell | Web-/Proxy-Server |
 | PM2 | aktuell | Prozessmanagement |
+| LibreOffice | aktuell | PDF-Erzeugung (Einsatzbericht, BSW) |
 
 **Mindestanforderungen Hardware:**
 - CPU: 2 Kerne
@@ -62,12 +63,9 @@ Das Installationsskript führt folgende Schritte automatisch durch:
 
 Nach der Installation:
 
-| Feld | Wert |
-|---|---|
-| Benutzername | `admin` |
-| Passwort | `Admin123!` |
-
-> **WICHTIG:** Das Passwort sofort nach der ersten Anmeldung ändern!
+Benutzername `admin`. Das Startpasswort wird bei der Installation zufällig erzeugt und vom
+Seed (Block „Erstanmeldung“) bzw. vom Installationsskript ausgegeben. Es muss beim ersten
+Login geändert werden.
 
 ---
 
@@ -239,7 +237,7 @@ Das Update-Skript führt folgendes aus:
 2. Pre-Update-Backup erstellen
 3. Backend-Code aktualisieren
 4. npm-Abhängigkeiten laut Lockfile installieren (`npm ci`)
-5. TypeScript kompilieren
+5. Prisma-Client generieren und TypeScript kompilieren
 6. SQL-Migrationen `deploy/migrate-1.3.x-to-*.sql` ausführen, danach devDependencies entfernen
 7. Frontend neu bauen und deployen
 8. Hilfsskripte aktualisieren
@@ -257,18 +255,21 @@ mysql -u FFWVSLB12 -p FFWVSLB12 < deploy/migrate-add-agt-exercise.sql
 
 Alle Migrationen sind idempotent (können mehrfach ausgeführt werden).
 
+**Update von 1.4.0 auf 1.4.1:** keine SQL-Migration, Node.js ≥ 22 erforderlich; siehe
+[UPDATE-MANJARO.md](UPDATE-MANJARO.md#update-140-auf-141).
+
 **Update von 1.3.x auf 1.4.0:** `deploy/migrate-1.3.x-to-1.4.0.sql` (führt
 `update.sh` aus); die vollständige Anleitung inklusive nginx-Anpassung,
 `.env`-Prüfung und Browser-Voraussetzungen steht in
 [UPDATE-MANJARO.md](UPDATE-MANJARO.md).
 
-**Direktes Update von 1.1.0 auf 1.3.0:** Version 1.1.1 und 1.2.1 enthielten
+**Direktes Update von 1.1.0 auf 1.3.1:** Version 1.1.1 und 1.2.1 enthielten
 keine Datenbankänderungen, daher deckt die Sammel-Migration
-`deploy/migrate-1.1.0-to-1.3.0.sql` (Zusammenfassung der drei obigen
-Skripte) den kompletten Sprung von 1.1.0 auf 1.3.0 in einem Schritt ab:
+`deploy/migrate-1.1.0-to-1.3.1.sql` (Zusammenfassung der drei obigen
+Skripte) den kompletten Sprung von 1.1.0 auf 1.3.1 in einem Schritt ab (danach weiter mit 1.3.x → 1.4.0):
 
 ```bash
-mysql -u FFWVSLB12 -p FFWVSLB12 < deploy/migrate-1.1.0-to-1.3.0.sql
+mysql -u FFWVSLB12 -p FFWVSLB12 < deploy/migrate-1.1.0-to-1.3.1.sql
 ```
 
 Danach zusätzlich (manueller Schritt, kein SQL): die drei Vorlagen

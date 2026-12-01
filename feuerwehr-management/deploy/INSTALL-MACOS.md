@@ -45,11 +45,14 @@ brew --version
 # Node.js 24, MySQL/MariaDB, Git
 brew install node@24 mariadb git
 
+# LibreOffice für die PDF-Erzeugung (Einsatzbericht, BSW)
+brew install --cask libreoffice
+
 # node@24 in PATH hängen
 brew link --overwrite --force node@24
 
 # Versionen prüfen
-node --version    # sollte v20.x.x zeigen
+node --version    # mindestens v22, mit node@24 also v24.x
 npm --version
 git --version
 ```
@@ -222,12 +225,10 @@ Im Browser öffnen: <http://localhost:3000>
 
 ### Erstanmeldung
 
-| Feld | Wert |
-|---|---|
-| Benutzername | `admin` |
-| Passwort | `Admin123!` |
-
-> **Direkt nach dem ersten Login das Passwort ändern.**
+Benutzername `admin`. Das Startpasswort ist zufällig und steht am Ende der Ausgabe von
+`npm run prisma:seed` (Block „Erstanmeldung“); alternativ vor dem Seed
+`INITIAL_ADMIN_PASSWORD` in der `.env` setzen. Beim ersten Login muss es geändert werden.
+Ein bestehender `admin` behält sein Passwort, der Seed darf erneut laufen.
 
 ### Datenbank visuell ansehen
 
@@ -439,4 +440,4 @@ feuerwehr-management/
 ---
 
 *Feuerwehr Management System – Entwicklungs-Setup für macOS*
-*Erstellt: Mai 2026*
+*Erstellt: Mai 2026 | Aktualisiert: Dezember 2026 (Version 1.4.1)*

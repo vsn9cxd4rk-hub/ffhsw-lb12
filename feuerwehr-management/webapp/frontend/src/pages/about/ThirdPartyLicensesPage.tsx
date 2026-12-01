@@ -8,6 +8,8 @@ interface Library {
   license: string;
   url: string;
   category: 'frontend' | 'backend';
+  /** Not a direct dependency: ships in the bundle via the named library */
+  via?: string;
 }
 
 // Versions as installed via package-lock.json (Release 1.4.1). Keep in sync when
@@ -33,6 +35,11 @@ const libraries: Library[] = [
   { name: 'Tailwind CSS', version: '4.3.5', license: 'MIT', url: 'https://tailwindcss.com', category: 'frontend' },
   { name: 'Vite', version: '6.4.6', license: 'MIT', url: 'https://vite.dev', category: 'frontend' },
   { name: 'TypeScript', version: '5.9.3', license: 'Apache-2.0', url: 'https://www.typescriptlang.org', category: 'frontend' },
+  // Bundled through the libraries above, with licenses other than MIT
+  { name: 'DOMPurify', version: '3.4.18', license: 'MPL-2.0 OR Apache-2.0', url: 'https://github.com/cure53/DOMPurify', category: 'frontend', via: 'jsPDF' },
+  { name: 'pako', version: '2.2.0', license: 'MIT AND Zlib', url: 'https://github.com/nodeca/pako', category: 'frontend', via: 'jsPDF' },
+  { name: 'D3 (d3-array, d3-scale, d3-shape u. a.)', version: '3.x / 4.x', license: 'ISC', url: 'https://d3js.org', category: 'frontend', via: 'Recharts' },
+  { name: 'victory-vendor', version: '37.4.1', license: 'MIT AND ISC AND BSD-3-Clause', url: 'https://github.com/FormidableLabs/victory', category: 'frontend', via: 'Recharts' },
   // Backend
   { name: 'Node.js', version: '≥ 22', license: 'MIT', url: 'https://nodejs.org', category: 'backend' },
   { name: 'Express', version: '4.22.3', license: 'MIT', url: 'https://expressjs.com', category: 'backend' },
@@ -62,6 +69,10 @@ const licenseBadgeColor: Record<string, string> = {
   'MIT-0': 'bg-green-100 text-green-700',
   'Apache-2.0': 'bg-blue-100 text-blue-700',
   'BSD-2-Clause': 'bg-purple-100 text-purple-700',
+  'ISC': 'bg-green-100 text-green-700',
+  'MIT AND Zlib': 'bg-green-100 text-green-700',
+  'MIT AND ISC AND BSD-3-Clause': 'bg-purple-100 text-purple-700',
+  'MPL-2.0 OR Apache-2.0': 'bg-blue-100 text-blue-700',
   'MIT OR GPL-3.0': 'bg-green-100 text-green-700',
   'MPL-2.0': 'bg-orange-100 text-orange-700',
 };
@@ -120,6 +131,7 @@ function Section({ title, libs }: { title: string; libs: Library[] }) {
                   >
                     {lib.name}
                   </a>
+                  {lib.via && <span className="block text-xs text-gray-500">enthalten über {lib.via}</span>}
                 </td>
                 <td className="px-4 py-3 text-gray-500 font-mono">{lib.version}</td>
                 <td className="px-4 py-3">

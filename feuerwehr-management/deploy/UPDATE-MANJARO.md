@@ -1,11 +1,93 @@
-# Update-Anleitung: Version 1.3.x auf 1.4.0 (Manjaro Linux)
+# Update-Anleitung (Manjaro Linux)
 
-Gilt für Produktiv- und Backup-System. Pfade in dieser Anleitung: Installation unter
-`/var/www/feuerwehrmanagement`, neuer Quellcode (entpacktes Release-Paket oder Git-Checkout)
-unter `/pfad/zum/projekt`. Dauer ca. 15–20 Minuten, das Backend ist dabei ca. 1 Minute nicht
+- [Update 1.4.0 auf 1.4.1](#update-140-auf-141) – aktuelle Version der Reihe 1.4
+- [Update 1.3.x auf 1.4.0](#update-13x-auf-140) – wer noch auf 1.3.x ist: diese Anleitung direkt
+  mit dem 1.4.1-Quellcode durchführen, Node.js ≥ 22 beachten
+
+Pfade in dieser Anleitung: Installation unter `/var/www/feuerwehrmanagement`, neuer Quellcode
+(entpacktes Release-Paket oder Git-Checkout) unter `/pfad/zum/projekt`. Gilt für Produktiv-
+und Backup-System.
+
+Release-Paket entpacken:
+
+```bash
+tar -xzf feuerwehr-management-system_v1.4.1.tar.gz -C /tmp
+# /pfad/zum/projekt ist dann /tmp/feuerwehr-management-system_v1.4.1
+```
+
+---
+
+## Update 1.4.0 auf 1.4.1
+
+Wartungs-Update ohne Änderung am Datenbankschema. Dauer ca. 10–15 Minuten, das Backend ist
+dabei ca. 1 Minute nicht erreichbar.
+
+### Was sich ändert
+
+- Bestandsliste: neue Spalte „Letzte Prüfung“ (auch im PDF-Export).
+- Einsatzbericht: Stärke je Fahrzeug als Gesamtzahl (`9` statt `1/8/9`).
+- Bibliotheken mit Sicherheitskorrekturen aktualisiert.
+
+| Bereich | Änderung | Wer erledigt es |
+| --- | --- | --- |
+| Node.js | mindestens **22** (Node 20 ist seit 30.04.2026 End-of-Life); empfohlen 24 LTS | Schritt 2 (manuell, falls nötig) |
+| `update.sh` | prüft jetzt Node.js ≥ 22 | Schritt 3 (empfohlen) |
+| Datenbank, `.env`, nginx | keine Änderung | – |
+
+### Schritt 1: Backup erstellen
+
+```bash
+sudo bash /var/www/feuerwehrmanagement/scripts/backup.sh
+```
+
+### Schritt 2: Node.js prüfen
+
+```bash
+node -v
+```
+
+Ausgabe `v22.x` oder höher: weiter. Sonst `sudo pacman -Syu nodejs npm`.
+
+### Schritt 3: `update.sh` aus dem Paket installieren
+
+```bash
+sudo cp /pfad/zum/projekt/deploy/scripts/update.sh /var/www/feuerwehrmanagement/scripts/update.sh
+```
+
+Das Skript aus 1.4.0 funktioniert auch, prüft aber nur Node.js ≥ 20.
+
+### Schritt 4: Anwendung aktualisieren
+
+```bash
+sudo bash /var/www/feuerwehrmanagement/scripts/update.sh /pfad/zum/projekt
+```
+
+### Schritt 5: Prüfen
+
+```bash
+pm2 status feuerwehr-backend
+curl -s http://localhost/api/health   # {"status":"ok",...}
+```
+
+Im Browser (Strg+F5):
+
+1. Im Dialog „Über diese Anwendung“ steht Version 1.4.1.
+2. Die Bestandsliste zeigt die Spalte „Letzte Prüfung“.
+3. Einen Einsatzbericht erzeugen (prüft LibreOffice und die Vorlagen).
+
+### Rollback auf 1.4.0
+
+Kein Datenbank-Restore nötig (kein Schemawechsel): `update.sh` mit dem 1.4.0-Quellcode
+ausführen.
+
+---
+
+## Update 1.3.x auf 1.4.0
+
+Dauer ca. 15–20 Minuten, das Backend ist dabei ca. 1 Minute nicht
 erreichbar.
 
-## Was sich ändert
+### Was sich ändert
 
 Für die Benutzer:
 
@@ -39,9 +121,9 @@ Für den Betrieb:
 | nginx | `/uploads/` wird nicht mehr direkt ausgeliefert (nur noch angemeldet über die API), zusätzliche Security-Header | Schritt 5 (manuell) |
 | E2E-Tests | Admin-Passwort kommt aus `E2E_ADMIN_PASSWORD` | nur wer Playwright nutzt |
 
-## Produktivsystem
+### Produktivsystem
 
-### Schritt 1: Backup erstellen
+#### Schritt 1: Backup erstellen
 
 ```bash
 sudo bash /var/www/feuerwehrmanagement/scripts/backup.sh
@@ -57,7 +139,7 @@ geht verloren; sonst die Texte bei Bedarf in die Einsatzdetails übernehmen.
 mysql -u FFWVSLB12 -p FFWVSLB12 -e "SELECT COUNT(*) FROM operation_reports WHERE TRIM(content) <> '';"
 ```
 
-### Schritt 2: Node.js prüfen
+#### Schritt 2: Node.js prüfen
 
 ```bash
 node -v
@@ -72,7 +154,7 @@ node -v
 
 `update.sh` bricht mit einer Meldung ab, wenn die Version zu alt ist.
 
-### Schritt 3: `.env` prüfen
+#### Schritt 3: `.env` prüfen
 
 ```bash
 sudo nano /var/www/feuerwehrmanagement/backend/.env
@@ -106,7 +188,7 @@ sudo nano /var/www/feuerwehrmanagement/backend/.env
 5. Optional `COOKIE_SECURE=false` ergänzen (Standard). Nur auf `true` setzen, wenn ein
    TLS-Proxy davor steht, der `X-Forwarded-Proto` nicht weitergibt.
 
-### Schritt 4: Anwendung aktualisieren
+#### Schritt 4: Anwendung aktualisieren
 
 ```bash
 sudo bash /var/www/feuerwehrmanagement/scripts/update.sh /pfad/zum/projekt
@@ -138,7 +220,7 @@ Beim ersten Start von 1.4.0 laufen einmalig automatisch:
 
 Jede Datenmigration wird in der Tabelle `settings` vermerkt und läuft nie ein zweites Mal.
 
-### Schritt 5: nginx anpassen
+#### Schritt 5: nginx anpassen
 
 ```bash
 # Security-Header-Snippet installieren
@@ -163,7 +245,7 @@ sudo nginx -t && sudo systemctl reload nginx
 Wer die bestehende Datei lieber von Hand anpasst: den Block `location /uploads/ { ... }`
 entfernen und die `include`-Zeilen für das Snippet wie in der Vorlage ergänzen.
 
-### Schritt 6: Prüfen
+#### Schritt 6: Prüfen
 
 ```bash
 # Backend läuft
@@ -198,7 +280,7 @@ Im Browser (Strg+F5, damit die neue Oberfläche geladen wird):
 Startet das Backend nicht, steht der Grund im Log (`pm2 logs feuerwehr-backend`),
 typischerweise `JWT_ACCESS_SECRET ist ...` (zurück zu Schritt 3).
 
-### Optional: Backend-Tests auf dem Server
+#### Optional: Backend-Tests auf dem Server
 
 ```bash
 sudo -u lb12admin bash /var/www/feuerwehrmanagement/scripts/run-backend-tests.sh /pfad/zum/projekt
@@ -206,7 +288,7 @@ sudo -u lb12admin bash /var/www/feuerwehrmanagement/scripts/run-backend-tests.sh
 
 `backup-integrity.test.ts` listet Datenbankeinträge, deren Datei im Upload-Ordner fehlt.
 
-## Backup-System
+### Backup-System
 
 Der automatische Restore überträgt Datenbank, Uploads und `.env` vom Produktivsystem, aber
 weder den Programmcode noch die nginx-Konfiguration. Auf dem Backup-Rechner deshalb:
@@ -225,7 +307,7 @@ Umstellung funktionieren Downloads: Absolute Altpfade werden zur Laufzeit über 
 Ordnerstruktur (`templates/`, `operations/<id>/`, ...) auf das lokale `UPLOAD_PATH`
 abgebildet.
 
-## Rollback
+### Rollback
 
 ```bash
 # Backup aus Schritt 1 wiederherstellen (Datenbank und Uploads)

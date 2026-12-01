@@ -28,6 +28,13 @@ Wartungs-Update mit zwei Fehlerkorrekturen, ohne Änderung am Datenbankschema.
 - Docker: `node:24-bookworm-slim`, `nginx:1.30-alpine` (vorher `node:22`, `nginx:1.27`).
 - Keine SQL-Migration nötig.
 
+### Nachtrag 2026-12-01 (Paket neu gebaut, Anwendung unverändert)
+
+- Doku: Update-Anleitung 1.4.0 → 1.4.1 in `deploy/UPDATE-MANJARO.md`; Installationsanleitungen nennen LibreOffice (PDF-Erzeugung), Node.js ≥ 22 und das zufällige Startpasswort aus dem Seed statt `Admin123!`; Prisma-Client vor dem Build generieren; Sammel-Migration heißt `migrate-1.1.0-to-1.3.1.sql`.
+- Drittanbieter-Seite: im Bundle enthaltene Abhängigkeiten mit anderen Lizenzen als MIT ergänzt (DOMPurify und pako über jsPDF, D3 und victory-vendor über Recharts).
+- Über-Dialog: Schließen-Kreuz mit `aria-label`.
+- Release-Paket enthält jetzt `CHANGELOG.md`.
+
 ## 1.4.0 – 2026-10-14 (gegenüber 1.3.2)
 
 Sicherheits-Update: Berechtigungen für Veranstaltungen und Ausbildung, Schutz von
