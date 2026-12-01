@@ -106,7 +106,9 @@ function BerichtEditor({ id, lage, onDeleted, addToast }: {
   }, [server, basis, dirty]);
 
   const { data: pruefung } = useQuery({
-    queryKey: ['s2-pruefung', id, server?.version, lage.version, lage.abschnitte.map((a) => a.version).join(), lage.objekte.length],
+    // Ids and versions, so moving or editing a map object refreshes the warnings, not only adding one
+    queryKey: ['s2-pruefung', id, server?.version, lage.version,
+      lage.abschnitte.map((a) => `${a.id}:${a.version}`).join(), lage.objekte.map((o) => `${o.id}:${o.version}`).join()],
     queryFn: () => s2Api.getPruefung(id).then((r) => r.data.data),
     enabled: !!server,
   });

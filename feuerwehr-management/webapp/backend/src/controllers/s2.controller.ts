@@ -132,16 +132,19 @@ const BERICHT_SPEC: Spec = {
 const ZEICHEN_IDS = new Set(fs.existsSync(ZEICHEN_DIR)
   ? fs.readdirSync(ZEICHEN_DIR).filter((f) => f.endsWith('.png')).map((f) => f.slice(0, -4)) : []);
 
+/** prisma itself or the client of an interactive transaction */
+type Db = Prisma.TransactionClient;
+
 interface Delegate {
   create(args: { data: Record<string, unknown> }): Promise<{ id: number }>;
   findUnique(args: { where: { id: number } }): Promise<({ id: number; lageId: number; version: number } & Record<string, unknown>) | null>;
   updateMany(args: { where: Record<string, unknown>; data: Record<string, unknown> }): Promise<{ count: number }>;
-  delete(args: { where: { id: number } }): Promise<unknown>;
+  deleteMany(args: { where: Record<string, unknown> }): Promise<{ count: number }>;
 }
 
 interface Kind {
   label: string;
-  delegate: () => Delegate;
+  delegate: (db?: Db) => Delegate;
   spec: Spec;
   check?: (data: Record<string, unknown>, current: Record<string, unknown> | null, lageId: number) => Promise<void>;
 }
@@ -149,7 +152,7 @@ interface Kind {
 const KINDS: Record<string, Kind> = {
   abschnitte: {
     label: 'Einsatzabschnitt',
-    delegate: () => prisma.s2Abschnitt as unknown as Delegate,
+    delegate: (db = prisma) => db.s2Abschnitt as unknown as Delegate,
     spec: {
       nr: { t: 'int', min: 1, max: 10, req: true },
       name: { t: 'str', max: 100, req: true },
@@ -163,7 +166,7 @@ const KINDS: Record<string, Kind> = {
   },
   kraefte: {
     label: 'Kraft',
-    delegate: () => prisma.s2Kraft as unknown as Delegate,
+    delegate: (db = prisma) => db.s2Kraft as unknown as Delegate,
     spec: {
       org: { t: 'enum', values: ORGS, req: true },
       formation: { t: 'str', max: 100 },
@@ -185,7 +188,7 @@ const KINDS: Record<string, Kind> = {
   },
   objekte: {
     label: 'Kartenobjekt',
-    delegate: () => prisma.s2Objekt as unknown as Delegate,
+    delegate: (db = prisma) => db.s2Objekt as unknown as Delegate,
     spec: {
       art: { t: 'enum', values: ['zeichen', 'flaeche', 'linie'], req: true },
       typ: { t: 'str', max: 30, req: true },
@@ -209,7 +212,7 @@ const KINDS: Record<string, Kind> = {
   },
   meldungen: {
     label: 'Meldung',
-    delegate: () => prisma.s2Meldung as unknown as Delegate,
+    delegate: (db = prisma) => db.s2Meldung as unknown as Delegate,
     spec: {
       nr: { t: 'str', max: 20 },
       eingangAt: { t: 'date' },
@@ -233,6 +236,14 @@ function versionOf(body: Record<string, unknown>): number {
   return v;
 }
 
+/** Optional ?version= on DELETE: deleting a row a colleague has just changed is rejected with 409. */
+function deleteVersion(req: Request): number | undefined {
+  const v = req.query.version;
+  if (v === undefined || v === '') return undefined;
+  if (typeof v !== 'string' || !/^\d+$/.test(v)) throw httpError(400, 'Ungültige version');
+  return Number(v);
+}
+
 /** 409 with the current row, so the client can show who changed it and reload. */
 function conflict(res: Response, label: string, current: Record<string, unknown>): void {
   const wer = current.updatedBy ? ` von ${String(current.updatedBy)}` : '';
@@ -249,9 +260,17 @@ async function lageOr404(id: number) {
   return lage;
 }
 
+/**
+ * Locks the Lage row for the rest of the transaction. Serialises concurrent Schwerpunkt changes,
+ * otherwise two colleagues setting different EAs at once could clear each other's flag.
+ */
+async function sperreLage(tx: Db, lageId: number): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM s2_lagen WHERE id = ${lageId} FOR UPDATE`;
+}
+
 /** Only one EA may be the raumbezogener Schwerpunkt: setting it removes the flag elsewhere. */
-async function einSchwerpunkt(lageId: number, keepId: number, user: string): Promise<void> {
-  await prisma.s2Abschnitt.updateMany({
+async function einSchwerpunkt(tx: Db, lageId: number, keepId: number, user: string): Promise<void> {
+  await tx.s2Abschnitt.updateMany({
     where: { lageId, schwerpunkt: true, NOT: { id: keepId } },
     data: { schwerpunkt: false, version: { increment: 1 }, updatedBy: user },
   });
@@ -316,8 +335,10 @@ export async function updateLage(req: Request, res: Response): Promise<void> {
 
 export async function deleteLage(req: Request, res: Response): Promise<void> {
   const id = idParam(req);
+  const version = deleteVersion(req);
   await lageOr404(id);
-  await prisma.s2Lage.delete({ where: { id } });
+  const r = await prisma.s2Lage.deleteMany({ where: { id, ...(version !== undefined && { version }) } });
+  if (r.count === 0) return conflict(res, 'Die Lage', await lageOr404(id));
   sendSuccess(res, { message: 'Lage gelöscht' });
 }
 
@@ -473,8 +494,13 @@ export async function createItem(req: Request, res: Response): Promise<void> {
   await lageOr404(lageId);
   const data = parseBody(req.body, kind.spec, true);
   await kind.check?.(data, null, lageId);
-  const item = await kind.delegate().create({ data: { ...data, lageId, updatedBy: userName(req) } });
-  if (kind === KINDS.abschnitte && data.schwerpunkt) await einSchwerpunkt(lageId, item.id, userName(req));
+  const schwerpunkt = kind === KINDS.abschnitte && data.schwerpunkt === true;
+  const item = await prisma.$transaction(async (tx) => {
+    if (schwerpunkt) await sperreLage(tx, lageId);
+    const created = await kind.delegate(tx).create({ data: { ...data, lageId, updatedBy: userName(req) } });
+    if (schwerpunkt) await einSchwerpunkt(tx, lageId, created.id, userName(req));
+    return created;
+  });
   sendSuccess(res, await kind.delegate().findUnique({ where: { id: item.id } }), 201);
 }
 
@@ -486,20 +512,33 @@ export async function updateItem(req: Request, res: Response): Promise<void> {
   if (!current) throw httpError(404, `${kind.label} nicht gefunden`);
   const data = parseBody(req.body, kind.spec, false);
   await kind.check?.(data, current, current.lageId);
-  const r = await kind.delegate().updateMany({
-    where: { id, version },
-    data: { ...data, version: { increment: 1 }, updatedBy: userName(req) },
+  const schwerpunkt = kind === KINDS.abschnitte && data.schwerpunkt === true;
+  const count = await prisma.$transaction(async (tx) => {
+    if (schwerpunkt) await sperreLage(tx, current.lageId);
+    const r = await kind.delegate(tx).updateMany({
+      where: { id, version },
+      data: { ...data, version: { increment: 1 }, updatedBy: userName(req) },
+    });
+    if (r.count > 0 && schwerpunkt) await einSchwerpunkt(tx, current.lageId, id, userName(req));
+    return r.count;
   });
-  if (r.count === 0) return conflict(res, kind.label, (await kind.delegate().findUnique({ where: { id } }))!);
-  if (kind === KINDS.abschnitte && data.schwerpunkt) await einSchwerpunkt(current.lageId, id, userName(req));
-  sendSuccess(res, await kind.delegate().findUnique({ where: { id } }));
+  const after = await kind.delegate().findUnique({ where: { id } });
+  if (!after) throw httpError(404, `${kind.label} nicht gefunden`);
+  if (count === 0) return conflict(res, kind.label, after);
+  sendSuccess(res, after);
 }
 
 export async function deleteItem(req: Request, res: Response): Promise<void> {
   const kind = kindParam(req);
   const id = idParam(req);
+  const version = deleteVersion(req);
   if (!(await kind.delegate().findUnique({ where: { id } }))) throw httpError(404, `${kind.label} nicht gefunden`);
-  await kind.delegate().delete({ where: { id } });
+  const r = await kind.delegate().deleteMany({ where: { id, ...(version !== undefined && { version }) } });
+  if (r.count === 0) {
+    const current = await kind.delegate().findUnique({ where: { id } });
+    if (!current) throw httpError(404, `${kind.label} nicht gefunden`);
+    return conflict(res, kind.label, current);
+  }
   sendSuccess(res, { message: `${kind.label} gelöscht` });
 }
 

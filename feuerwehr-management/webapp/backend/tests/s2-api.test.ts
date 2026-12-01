@@ -152,4 +152,35 @@ describe('S2 Lage API', () => {
     expect(slide).toContain('EA 1: Heusweiler');
     expect((slide.match(/<p:cxnSp>/g) ?? []).length).toBe(2); // EA_01 + Bereitstellungsraum
   });
+
+  it('gleichzeitig gesetzte Schwerpunkte: genau ein EA bleibt Schwerpunkt', async () => {
+    const lage = await request(app).post('/api/s2/lagen').set(bearer(gfToken)).send({ name: `Schwerpunkt ${STAMP}` });
+    const id = lage.body.data.id;
+    const eas = [];
+    for (const nr of [1, 2, 3]) {
+      eas.push((await request(app).post(`/api/s2/lagen/${id}/abschnitte`).set(bearer(gfToken)).send({ nr, name: `EA ${nr}` })).body.data);
+    }
+    const res = await Promise.all(eas.map((a) => request(app).put(`/api/s2/abschnitte/${a.id}`).set(bearer(gfToken))
+      .send({ schwerpunkt: true, version: a.version })));
+    expect(res.map((r) => r.status)).toEqual([200, 200, 200]);
+    const state = await request(app).get(`/api/s2/lagen/${id}`).set(bearer(gfToken));
+    expect(state.body.data.abschnitte.filter((a: { schwerpunkt: boolean }) => a.schwerpunkt)).toHaveLength(1);
+  });
+
+  it('Löschen mit veralteter version wird abgelehnt (409), mit aktueller ausgeführt', async () => {
+    const m = await request(app).post(`/api/s2/lagen/${lageId}/meldungen`).set(bearer(gfToken)).send({ inhalt: 'Keller voll' });
+    const v1 = m.body.data.version;
+    const upd = await request(app).put(`/api/s2/meldungen/${m.body.data.id}`).set(bearer(gfToken)).send({ erledigt: true, version: v1 });
+    expect(upd.status).toBe(200);
+    const alt = await request(app).delete(`/api/s2/meldungen/${m.body.data.id}`).query({ version: v1 }).set(bearer(gfToken));
+    expect(alt.status).toBe(409);
+    expect(alt.body.data.erledigt).toBe(true);
+    expect((await request(app).delete(`/api/s2/meldungen/${m.body.data.id}`).query({ version: 'x' }).set(bearer(gfToken))).status).toBe(400);
+    expect((await request(app).delete(`/api/s2/meldungen/${m.body.data.id}`).query({ version: upd.body.data.version }).set(bearer(gfToken))).status).toBe(200);
+
+    const lage = await request(app).post('/api/s2/lagen').set(bearer(gfToken)).send({ name: `Löschen ${STAMP}` });
+    await request(app).put(`/api/s2/lagen/${lage.body.data.id}`).set(bearer(gfToken)).send({ contact: 'Tel. 1', version: 1 });
+    expect((await request(app).delete(`/api/s2/lagen/${lage.body.data.id}`).query({ version: 1 }).set(bearer(gfToken))).status).toBe(409);
+    expect((await request(app).delete(`/api/s2/lagen/${lage.body.data.id}`).query({ version: 2 }).set(bearer(gfToken))).status).toBe(200);
+  });
 });

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeftIcon, SignalIcon } from '@heroicons/react/24/outline';
-import { s2Api } from '../../api/s2';
+import { s2Api, type S2LageState } from '../../api/s2';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Modal } from '../../components/ui/Modal';
@@ -32,9 +33,14 @@ export function S2LageDetailPage() {
   const [edit, setEdit] = useState<{ name: string; recipient: string; contact: string; isExercise: boolean } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
+  const qc = useQueryClient();
+  // Take over the new version right away, so a second change before the next poll is no conflict
   const update = useS2Mutation(id, (changes: Record<string, unknown>) =>
-    s2Api.updateLage(id, { ...changes, version: lage!.version }));
-  const remove = useS2Mutation(id, () => s2Api.deleteLage(id).then(() => navigate('/s2')));
+    s2Api.updateLage(id, { ...changes, version: lage!.version }).then((r) => {
+      qc.setQueryData<S2LageState>(['s2-lage', id], (old) => old && { ...old, ...r.data.data });
+      return r;
+    }));
+  const remove = useS2Mutation(id, () => s2Api.deleteLage(id, lage!.version).then(() => navigate('/s2')));
 
   if (isLoading) return <LoadingSpinner />;
   if (error || !lage) return <p className="text-red-600">Lage nicht gefunden.</p>;

@@ -14,9 +14,15 @@ export const templateUpload = createUpload({
   rejectMessage: 'Nur PDF-, Word- und Excel-Dateien sind erlaubt',
 });
 
+// Markers of the one-time data migrations (data-migrations.service.ts) share the table. They are
+// internal: not shown, and not writable through the settings form (which sends back everything
+// it loaded), otherwise a migration could be marked as done or be re-run.
+const INTERNAL_PREFIX = 'migration.';
+const KEY_RE = /^[A-Za-z][A-Za-z0-9_.-]{0,99}$/;
+
 export async function getSettings(_req: Request, res: Response): Promise<void> {
   try {
-    const settings = await prisma.setting.findMany({ orderBy: { key: 'asc' } });
+    const settings = await prisma.setting.findMany({ where: { NOT: { key: { startsWith: INTERNAL_PREFIX } } }, orderBy: { key: 'asc' } });
     const map = Object.fromEntries(settings.map(s => [s.key, s.value]));
     sendSuccess(res, map);
   } catch (err) {
@@ -26,9 +32,19 @@ export async function getSettings(_req: Request, res: Response): Promise<void> {
 
 export async function updateSettings(req: Request, res: Response): Promise<void> {
   try {
-    const updates: Record<string, string> = req.body;
+    const body: unknown = req.body;
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      sendError(res, 'Einstellungen als Objekt erwartet', 400);
+      return;
+    }
+    const updates = Object.entries(body as Record<string, unknown>).filter(([key]) => !key.startsWith(INTERNAL_PREFIX));
+    const invalid = updates.find(([key, value]) => !KEY_RE.test(key) || !['string', 'number', 'boolean'].includes(typeof value));
+    if (invalid) {
+      sendError(res, `Ungültige Einstellung "${invalid[0].slice(0, 100)}"`, 400);
+      return;
+    }
     await Promise.all(
-      Object.entries(updates).map(([key, value]) =>
+      updates.map(([key, value]) =>
         prisma.setting.upsert({
           where: { key },
           update: { value: String(value) },

@@ -22,7 +22,7 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     version: '1.5.0',
     previousVersion: '1.4.1',
-    date: '2026-11-24',
+    date: '2026-12-01',
     summary: 'Neues Modul S2 Lage: Lagebericht und Lagekarte für die TEL, mehrere Bearbeiter gleichzeitig. Dazu aktualisierte Grundlagen (React 19, Express 5, Prisma 7).',
     sections: [
       {
@@ -41,6 +41,16 @@ export const CHANGELOG: ChangelogEntry[] = [
         title: 'Geändert',
         items: [
           'Technische Grundlagen auf aktuelle Hauptversionen gebracht (React 19, Vite 8, Express 5, Prisma 7, TypeScript 7). Die Oberfläche bleibt gleich, Seiten bauen schneller auf.',
+          'Die Anwendung startet schneller: Seiten werden erst geladen, wenn man sie öffnet.',
+        ],
+      },
+      {
+        title: 'Behoben',
+        items: [
+          'S2: Mehrere schnelle Änderungen am selben Eintrag (z. B. Status und Einsatzabschnitt einer Kraft) führen nicht mehr zu einer Konfliktmeldung.',
+          'S2: Es bleibt immer genau ein Einsatzabschnitt Schwerpunkt, auch wenn zwei Bearbeiter gleichzeitig verschiedene EA markieren.',
+          'S2: Eine neue Meldung geht nicht mehr verloren, wenn das Feld „Eingang“ leer ist; dann gilt die aktuelle Uhrzeit.',
+          'S2: Fehlermeldungen erscheinen nur noch einmal.',
         ],
       },
     ],

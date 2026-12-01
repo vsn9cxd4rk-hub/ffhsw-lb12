@@ -8,14 +8,11 @@ import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
 import { Input } from '../../components/ui/Input';
-import { useToastStore } from '../../components/ui/Toast';
 import { formatDateTime } from '../../utils/format';
-import { fehlertext } from '../../utils/s2';
 
 export function S2LagenPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const addToast = useToastStore((s) => s.addToast);
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState({ name: '', isExercise: true, recipient: 'fuehrungsstab@saarbruecken.de', contact: '' });
 
@@ -32,7 +29,6 @@ export function S2LagenPage() {
       setShowCreate(false);
       navigate(`/s2/${lage.id}`);
     },
-    onError: async (err) => addToast(await fehlertext(err)),
   });
 
   const columns = [

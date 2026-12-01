@@ -11,7 +11,6 @@ import { recordUploadDir, removeUpload } from '../src/utils/files';
  * so manually entered data is never touched. Keep these in sync with the specs.
  */
 
-// Own client: the shared one logs every query in development
 // Shared client with the MariaDB driver adapter (Prisma 7 has no built-in engine anymore)
 
 const STAMP = String.raw`\d{13}`;

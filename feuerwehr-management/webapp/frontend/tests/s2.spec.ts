@@ -106,4 +106,37 @@ test.describe('S2 Lage', () => {
     await expect(other.getByLabel('Kurzfassung')).toHaveValue('Allgemein: Version A');
     await expect(other.getByLabel('Presse')).toHaveValue('');
   });
+
+  test('schnelle Änderungen an derselben Kraft ohne Konflikt mit sich selbst', async ({ page }) => {
+    await createLage(page);
+    await page.getByRole('button', { name: 'Abschnitte & Kräfte' }).click();
+    await page.getByRole('button', { name: 'Abschnitt anlegen' }).click();
+    await page.getByLabel('Name').fill('Eiweiler');
+    await page.getByRole('button', { name: 'Speichern' }).click();
+    await expect(page.getByText('EA 1: Eiweiler')).toBeVisible();
+    await page.getByLabel('Neue Kraft Einheit').fill('LB 112');
+    await page.getByLabel('Neue Kraft Stärke').fill('1/8');
+    await page.getByRole('button', { name: 'Hinzufügen' }).click();
+    const row = page.getByRole('row').filter({ has: page.getByRole('button', { name: 'LB 112 löschen' }) });
+    await expect(row).toBeVisible();
+
+    // Slow server: the second change is made before the first one is answered
+    const status: number[] = [];
+    await page.route('**/api/s2/kraefte/*', async (route) => {
+      if (route.request().method() === 'PUT') await new Promise((r) => setTimeout(r, 600));
+      const res = await route.fetch();
+      if (route.request().method() === 'PUT') status.push(res.status());
+      await route.fulfill({ response: res });
+    });
+    await row.getByLabel('Status').selectOption('einsatz');
+    await row.getByLabel('Einsatzabschnitt').selectOption({ label: 'EA 1' });
+    await expect.poll(() => status, { timeout: 10_000 }).toEqual([200, 200]);
+    await expect(page.getByText(/zwischenzeitlich/)).toHaveCount(0);
+
+    await page.unroute('**/api/s2/kraefte/*');
+    await page.reload();
+    await page.getByRole('button', { name: 'Abschnitte & Kräfte' }).click();
+    await expect(row.getByLabel('Status')).toHaveValue('einsatz');
+    await expect(row.getByLabel('Einsatzabschnitt').locator('option:checked')).toHaveText('EA 1');
+  });
 });

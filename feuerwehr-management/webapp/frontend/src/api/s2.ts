@@ -129,7 +129,7 @@ export const s2Api = {
   createLage: (data: Partial<S2Lage>) => client.post<D<S2Lage>>('/s2/lagen', data),
   getLage: (id: number) => client.get<D<S2LageState>>(`/s2/lagen/${id}`),
   updateLage: (id: number, data: Partial<S2Lage> & { version: number }) => client.put<D<S2Lage>>(`/s2/lagen/${id}`, data),
-  deleteLage: (id: number) => client.delete(`/s2/lagen/${id}`),
+  deleteLage: (id: number, version: number) => client.delete(`/s2/lagen/${id}`, { params: { version } }),
 
   createBericht: (lageId: number) => client.post<D<S2Bericht>>(`/s2/lagen/${lageId}/berichte`),
   getBericht: (id: number) => client.get<D<S2Bericht>>(`/s2/berichte/${id}`),
@@ -141,7 +141,7 @@ export const s2Api = {
 
   createItem: <T,>(lageId: number, kind: S2Kind, data: Partial<T>) => client.post<D<T>>(`/s2/lagen/${lageId}/${kind}`, data),
   updateItem: <T,>(kind: S2Kind, id: number, data: Partial<T> & { version: number }) => client.put<D<T>>(`/s2/${kind}/${id}`, data),
-  deleteItem: (kind: S2Kind, id: number) => client.delete(`/s2/${kind}/${id}`),
+  deleteItem: (kind: S2Kind, id: number, version: number) => client.delete(`/s2/${kind}/${id}`, { params: { version } }),
 
   geo: (q: string, ortsteil?: string) => client.get<D<GeoTreffer[]>>('/s2/geo', { params: { q, ortsteil } }),
 };

@@ -26,8 +26,12 @@ export function MeldungenTab({ lage }: { lage: S2LageState }) {
 
   const speichern = () => {
     const eintrag = form;
+    // Cleared or incomplete date field: leave it to the server (time of receipt = now) instead
+    // of throwing here after the form was already emptied
+    const eingang = new Date(eintrag.eingangAt);
+    const { eingangAt: _, ...rest } = eintrag;
     setForm(leer());
-    create.mutate({ ...eintrag, eingangAt: new Date(eintrag.eingangAt).toISOString() } as Partial<S2Meldung>,
+    create.mutate({ ...rest, ...(!Number.isNaN(eingang.getTime()) && { eingangAt: eingang.toISOString() }) } as Partial<S2Meldung>,
       { onError: () => setForm((f) => (f.inhalt.trim() ? f : eintrag)) });
   };
   const liste = nurOffen ? lage.meldungen.filter((m) => !m.erledigt) : lage.meldungen;

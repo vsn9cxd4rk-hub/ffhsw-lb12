@@ -5,7 +5,7 @@ Neueste Version zuerst. Die Einträge für Anwender stehen zusätzlich in
 Versionsnummer); beide Stellen gemeinsam pflegen. Update-Schritte für Produktiv- und
 Backup-System: `deploy/UPDATE-MANJARO.md`.
 
-## 1.5.0 – in Entwicklung (gegenüber 1.4.1)
+## 1.5.0 – 2026-12-01 (gegenüber 1.4.1)
 
 Neues Modul **S2 Lage** und Umstieg auf die aktuellen Hauptversionen aller Bibliotheken.
 Enthält alle Korrekturen aus 1.4.1 (`support/1.4.0`).
@@ -32,11 +32,22 @@ Lagemeldung, Mail) als Modul der Web-App, für mehrere Bearbeiter gleichzeitig.
 - React 19, React DOM 19, Headless UI 2, tailwind-merge 3, Vite 8 (Rolldown), @vitejs/plugin-react 6, TypeScript 7 (Frontend und Backend).
 - Express 5 (Routenparameter, leerer Body), express-rate-limit 8 (IPv6-Subnetze), dotenv 18, bcryptjs 3, vitest 5.
 - Prisma 7: Rust-freier Client mit MariaDB-Treiberadapter, Datenbank-URL in `prisma.config.ts`.
+- Seiten werden erst beim Aufruf geladen: Das Start-Bundle schrumpft von rund 1 MB auf rund 100 kB. Ein nach einem Update noch offener Tab lädt einmal neu, statt an alten Dateinamen zu scheitern.
+- Headless UI ohne die veraltete Punkt-Schreibweise (`DialogPanel` statt `Dialog.Panel` usw.), `Input`/`Select`/`Textarea` mit `ref` als Prop statt `forwardRef` (React 19).
+- Einstellungen: Die internen Merker der Datenmigrationen (`migration.*`) werden nicht mehr ausgeliefert und lassen sich über die Einstellungsseite nicht ändern; ungültige Schlüssel oder Werte werden mit 400 abgelehnt.
 - axios wieder aktuell (1.21.x). Der Pin auf 1.20.0 in 1.4.1 war unnötig: Die E2E-Tests luden direkt nach dem Speichern neu, bevor axios 1.21 (asynchrones Lesen des XSRF-Cookies) den Request abgeschickt hatte. Die Tests warten jetzt auf die Antwort.
 
 ### Behoben
 
 - `prisma/seed.ts` und das E2E-Aufräumskript liefen mit Prisma 7 nicht (Client ohne Treiberadapter); damit wäre auf Neuinstallationen kein Admin angelegt worden.
+- S2: Zwei schnelle Änderungen an derselben Zeile (Status, dann EA; Text, dann Häkchen) meldeten einen Konflikt mit sich selbst. Änderungen pro Zeile laufen jetzt nacheinander, jeweils mit der zuletzt gespeicherten Version.
+- S2: Gleichzeitig an verschiedenen EA gesetzte Schwerpunkte konnten sich gegenseitig löschen (Transaktion mit Sperre auf die Lage).
+- S2: Löschen ist ebenfalls gegen zwischenzeitliche Änderungen geschützt (`?version=`, sonst 409).
+- S2: Mit geleertem Feld „Eingang“ ging eine neue Meldung verloren; der Server setzt dann die aktuelle Zeit.
+- S2: Fehlermeldungen erschienen doppelt.
+- S2: Die Plausibilitätsprüfung aktualisierte sich nicht, wenn ein Kartenobjekt verschoben wurde.
+- Abhängigkeiten: `cross-spawn` 7.1.2 (kritische Meldung, betraf nur das Prisma-Werkzeug unter Windows).
+- Backend-Tests mit Dokumenterzeugung scheiterten gelegentlich am LibreOffice-Kaltstart (Zeitlimit jetzt 60 s wie die Konvertierung).
 - E2E-Tests: Klick auf Platzhalterzeilen während des Ladens (Tabellen setzen jetzt `aria-busy`), PDF-Tests warteten nicht auf die Erzeugung.
 
 ### Für Administratoren
@@ -46,6 +57,7 @@ Lagemeldung, Mail) als Modul der Web-App, für mehrere Bearbeiter gleichzeitig.
 - Beim ersten Start erhalten Gruppen mit „Gruppenführer“ im Namen die Berechtigung br6 (Datenmigration, einmalig).
 - Neue Dateien im Backend unter `webapp/backend/assets/s2/` (Vorlagen, Zeichen, Adressverzeichnis); das Docker-Image kopiert sie mit.
 - PDF der Lagekarte über LibreOffice (A0, ~8 s).
+- Testdaten für Entwicklung/Schulung: `npm run seed:s2-uebung -- <json>` im Backend spielt den JSON-Export einer S2-Übung als Lage ein (nicht in Produktion; die JSON gehört nicht ins Repo).
 
 ## 1.4.1 – 2026-11-22 (gegenüber 1.4.0)
 
