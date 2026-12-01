@@ -274,13 +274,13 @@ Manuell (ohne `update.sh`): `cd backend && npx prisma db execute --file /pfad/zu
 `.env`-Prüfung und Browser-Voraussetzungen steht in
 [UPDATE-MANJARO.md](UPDATE-MANJARO.md).
 
-**Direktes Update von 1.1.0 auf 1.3.0:** Version 1.1.1 und 1.2.1 enthielten
+**Direktes Update von 1.1.0 auf 1.3.1:** Version 1.1.1 und 1.2.1 enthielten
 keine Datenbankänderungen, daher deckt die Sammel-Migration
-`deploy/migrate-1.1.0-to-1.3.0.sql` (Zusammenfassung der drei obigen
-Skripte) den kompletten Sprung von 1.1.0 auf 1.3.0 in einem Schritt ab:
+`deploy/migrate-1.1.0-to-1.3.1.sql` (Zusammenfassung der drei obigen
+Skripte) den kompletten Sprung von 1.1.0 auf 1.3.1 in einem Schritt ab (danach weiter mit 1.3.x → 1.4.0):
 
 ```bash
-mysql -u FFWVSLB12 -p FFWVSLB12 < deploy/migrate-1.1.0-to-1.3.0.sql
+mysql -u FFWVSLB12 -p FFWVSLB12 < deploy/migrate-1.1.0-to-1.3.1.sql
 ```
 
 Danach zusätzlich (manueller Schritt, kein SQL): die drei Vorlagen
