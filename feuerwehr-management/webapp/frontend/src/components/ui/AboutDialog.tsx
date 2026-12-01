@@ -51,6 +51,7 @@ export function AboutDialog({ isOpen, onClose }: AboutDialogProps) {
                   </DialogTitle>
                   <button
                     onClick={onClose}
+                    aria-label="Schließen"
                     className="text-gray-400 hover:text-gray-600 transition-colors"
                   >
                     <XMarkIcon className="h-5 w-5" />
