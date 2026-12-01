@@ -25,6 +25,7 @@
 | MySQL | 8.x | Datenbank |
 | Nginx | aktuell | Web-/Proxy-Server |
 | PM2 | aktuell | Prozessmanagement |
+| LibreOffice | aktuell | PDF-Erzeugung (Einsatzbericht, BSW, S2-Lagekarte) |
 
 **Mindestanforderungen Hardware:**
 - CPU: 2 Kerne
@@ -62,12 +63,9 @@ Das Installationsskript führt folgende Schritte automatisch durch:
 
 Nach der Installation:
 
-| Feld | Wert |
-|---|---|
-| Benutzername | `admin` |
-| Passwort | `Admin123!` |
-
-> **WICHTIG:** Das Passwort sofort nach der ersten Anmeldung ändern!
+Benutzername `admin`. Das Startpasswort wird bei der Installation zufällig erzeugt und vom
+Seed (Block „Erstanmeldung“) bzw. vom Installationsskript ausgegeben. Es muss beim ersten
+Login geändert werden.
 
 ---
 
@@ -230,6 +228,15 @@ sudo bash /var/www/feuerwehrmanagement/scripts/restore.sh \
 
 ### Aus Quellcode aktualisieren
 
+> **Vor jedem Update** die versionsspezifischen Hinweise in
+> [UPDATE-MANJARO.md](UPDATE-MANJARO.md) lesen. Beim Update auf **1.5.0** muss
+> `update.sh` vorher aus dem neuen Quellcode kopiert werden (das alte Skript bricht mit
+> Prisma 7 ab):
+>
+> ```bash
+> sudo cp /pfad/zum/neuen/quellcode/deploy/scripts/update.sh /var/www/feuerwehrmanagement/scripts/update.sh
+> ```
+
 ```bash
 sudo bash /var/www/feuerwehrmanagement/scripts/update.sh /pfad/zum/neuen/quellcode
 ```
@@ -239,7 +246,7 @@ Das Update-Skript führt folgendes aus:
 2. Pre-Update-Backup erstellen
 3. Backend-Code aktualisieren
 4. npm-Abhängigkeiten laut Lockfile installieren (`npm ci`)
-5. TypeScript kompilieren
+5. Prisma-Client generieren und TypeScript kompilieren
 6. SQL-Migrationen `deploy/migrate-1.3.x-to-*.sql` und `deploy/migrate-1.4.*-to-*.sql` ausführen, danach devDependencies entfernen
 7. Frontend neu bauen und deployen
 8. Hilfsskripte aktualisieren
@@ -258,7 +265,9 @@ mysql -u FFWVSLB12 -p FFWVSLB12 < deploy/migrate-add-agt-exercise.sql
 Alle Migrationen sind idempotent (können mehrfach ausgeführt werden).
 
 **Update von 1.4.x auf 1.5.0:** `deploy/migrate-1.4.1-to-1.5.0.sql` (führt
-`update.sh` aus): neue Tabellen für das Modul S2 Lage. Node.js ≥ 22.12 erforderlich.
+`update.sh` aus): neue Tabellen für das Modul S2 Lage. Node.js ≥ 22.12 erforderlich,
+`update.sh` vorher ersetzen; Schritt für Schritt in [UPDATE-MANJARO.md](UPDATE-MANJARO.md#update-14x-auf-150).
+Manuell (ohne `update.sh`): `cd backend && npx prisma db execute --file /pfad/zum/projekt/deploy/migrate-1.4.1-to-1.5.0.sql`.
 
 **Update von 1.3.x auf 1.4.0:** `deploy/migrate-1.3.x-to-1.4.0.sql` (führt
 `update.sh` aus); die vollständige Anleitung inklusive nginx-Anpassung,

@@ -1,11 +1,153 @@
-# Update-Anleitung: Version 1.3.x auf 1.4.0 (Manjaro Linux)
+# Update-Anleitung (Manjaro Linux)
 
-Gilt für Produktiv- und Backup-System. Pfade in dieser Anleitung: Installation unter
-`/var/www/feuerwehrmanagement`, neuer Quellcode (entpacktes Release-Paket oder Git-Checkout)
-unter `/pfad/zum/projekt`. Dauer ca. 15–20 Minuten, das Backend ist dabei ca. 1 Minute nicht
+- [Update 1.4.x auf 1.5.0](#update-14x-auf-150) – aktuelle Version
+- [Update 1.3.x auf 1.4.0](#update-13x-auf-140) – wer noch auf 1.3.x ist: diese Anleitung direkt
+  mit dem 1.5.0-Quellcode durchführen (`update.sh` spielt beide Migrationen ein), zusätzlich
+  „Was sich ändert“ und Schritt 5 der 1.5.0-Anleitung beachten
+
+Pfade in dieser Anleitung: Installation unter `/var/www/feuerwehrmanagement`, neuer Quellcode
+(entpacktes Release-Paket oder Git-Checkout) unter `/pfad/zum/projekt`. Gilt für Produktiv-
+und Backup-System.
+
+Release-Paket entpacken:
+
+```bash
+tar -xzf feuerwehr-management-system_v1.5.0.tar.gz -C /tmp
+# /pfad/zum/projekt ist dann /tmp/feuerwehr-management-system_v1.5.0
+```
+
+---
+
+## Update 1.4.x auf 1.5.0
+
+Dauer ca. 15 Minuten (vor allem `npm ci` und die Builds), das Backend ist dabei ca. 1 Minute
+nicht erreichbar.
+
+### Was sich ändert
+
+Für die Benutzer:
+
+- Neues Modul **S2 Lage** (Lagebericht, Lagekarte, Meldungseingang, Kräfte) für die TEL.
+  Sichtbar nur mit der neuen Berechtigung „S2-Lage führen“ (br6). Gruppen mit
+  „Gruppenführer“ im Namen bekommen sie automatisch, weitere Gruppen unter
+  Einstellungen → Berechtigungsgruppen.
+- Die Oberfläche startet schneller (Seiten werden erst beim Öffnen geladen). Sonst bleibt
+  sie gleich; Browser-Anforderungen wie in 1.4 (Chrome/Edge ab 111, Firefox ab 128,
+  Safari ab 16.4).
+
+Für den Betrieb:
+
+| Bereich | Änderung | Wer erledigt es |
+| --- | --- | --- |
+| Node.js | mindestens **22.12** (1.4.1: 22.0); empfohlen 24 LTS | Schritt 2 (manuell, falls nötig) |
+| `update.sh` | **muss vor dem Update ersetzt werden.** Das installierte Skript aus 1.4.x bricht mit Prisma 7 ab (`prisma db execute --schema` gibt es nicht mehr) und kennt die Migrationen `migrate-1.4.*` nicht. | Schritt 3 (manuell, Pflicht) |
+| Datenbank | sechs neue Tabellen `s2_*` | `update.sh` (`deploy/migrate-1.4.1-to-1.5.0.sql`, idempotent) |
+| Daten | Berechtigung br6 für Gruppen mit „Gruppenführer“ im Namen | automatisch beim ersten Backend-Start |
+| Backend-Dateien | Vorlagen, taktische Zeichen und Adressverzeichnis unter `backend/assets/s2/` | `update.sh` (kopiert das Backend komplett) |
+| LibreOffice | wird wie bisher für PDF-Berichte gebraucht, jetzt auch für die Lagekarte als PDF | nichts zu tun, wenn PDF-Berichte schon funktionieren |
+| `.env`, nginx | keine Änderung | – |
+
+### Schritt 1: Backup erstellen
+
+```bash
+sudo bash /var/www/feuerwehrmanagement/scripts/backup.sh
+ls -lh /var/www/feuerwehrmanagement/backups/ | tail -3
+```
+
+### Schritt 2: Node.js prüfen
+
+```bash
+node -v
+```
+
+Ausgabe `v22.12` oder höher (z.B. `v24.x`): weiter mit Schritt 3. Sonst aktualisieren:
+
+```bash
+sudo pacman -Syu nodejs npm
+node -v
+```
+
+### Schritt 3: neues `update.sh` installieren (Pflicht)
+
+`update.sh` ersetzt sich zwar am Ende jedes Laufs selbst, der Lauf selbst geschieht aber noch
+mit dem alten Skript. Deshalb vorher kopieren:
+
+```bash
+sudo cp /pfad/zum/projekt/deploy/scripts/update.sh /var/www/feuerwehrmanagement/scripts/update.sh
+sudo chmod +x /var/www/feuerwehrmanagement/scripts/update.sh
+grep -c "migrate-1.4" /var/www/feuerwehrmanagement/scripts/update.sh   # erwartet: 1
+```
+
+Wird dieser Schritt vergessen, bricht das alte Skript nach dem Bauen des Backends mit
+`Script input, only 1 must be provided` ab: Der neue Backend-Code liegt dann schon im
+Programmordner, die Datenbank ist aber nicht migriert und das laufende Backend nicht neu
+gestartet. In dem Fall Schritt 3 nachholen und Schritt 4 einfach erneut ausführen.
+
+### Schritt 4: Anwendung aktualisieren
+
+```bash
+sudo bash /var/www/feuerwehrmanagement/scripts/update.sh /pfad/zum/projekt
+```
+
+Das Skript prüft Node.js, legt ein Backup an, installiert die Abhängigkeiten nach Lockfile
+(`npm ci`), erzeugt den Prisma-Client, baut Backend und Frontend, führt alle SQL-Migrationen
+ab 1.3.x aus (idempotent, bereits eingespielte ändern nichts) und startet das Backend neu.
+
+### Schritt 5: Prüfen
+
+```bash
+# Backend läuft
+pm2 status feuerwehr-backend
+curl -s http://localhost/api/health   # {"status":"ok",...}
+
+# Datenmigration br6: "Datenmigration migration.permissionBits.s2: ... Gruppe(n) erhielten br6"
+pm2 logs feuerwehr-backend --lines 200 --nostream | grep "permissionBits.s2"
+
+# Sechs S2-Tabellen vorhanden
+mysql -u FFWVSLB12 -p FFWVSLB12 -e "SHOW TABLES LIKE 's2_%';"
+```
+
+Im Browser (Strg+F5, damit die neue Oberfläche geladen wird):
+
+1. Anmelden; im Dialog „Über diese Anwendung“ steht Version 1.5.0.
+2. Als Gruppenführer (oder Admin) erscheint im Menü **S2 Lage**. Eine Übungslage anlegen,
+   einen Lagebericht anlegen und die **Lagekarte als PDF** exportieren (prüft LibreOffice).
+   Die Übungslage danach wieder löschen.
+3. Einstellungen → Berechtigungsgruppen: Weitere Gruppen, die die Lage führen sollen, bei
+   „S2-Lage führen“ freischalten.
+
+Startet das Backend nicht: `pm2 logs feuerwehr-backend`. Meldung `DATABASE_URL ist nicht
+gesetzt` heißt, dass `backend/.env` fehlt oder nicht lesbar ist.
+
+### Backup-System
+
+Auf dem Backup-Rechner Schritt 2 bis 4 ausführen. Der nächtliche Restore bringt danach die
+S2-Tabellen und die br6-Berechtigungen vom Produktivsystem mit. Läuft der Restore noch mit
+einem Dump von vor dem Update, legt der nächste Lauf von `update.sh` oder das erneute
+Einspielen von `deploy/migrate-1.4.1-to-1.5.0.sql` die Tabellen wieder an.
+
+### Rollback auf 1.4.1
+
+Ein Datenbank-Restore ist nicht nötig: 1.4.1 ignoriert die neuen Tabellen und das Bit br6.
+Zurück geht es mit dem **`update.sh` aus dem 1.4.1-Quellcode** (das neue Skript ruft
+`prisma db execute` ohne `--schema` auf, das versteht das Prisma 6 von 1.4.1 nicht):
+
+```bash
+sudo cp /pfad/zu/1.4.1/deploy/scripts/update.sh /var/www/feuerwehrmanagement/scripts/update.sh
+sudo bash /var/www/feuerwehrmanagement/scripts/update.sh /pfad/zu/1.4.1
+```
+
+Wer die Lagen trotzdem entfernen will: Datenbank aus dem Backup von Schritt 1 mit
+`restore.sh` zurückspielen.
+
+---
+
+## Update 1.3.x auf 1.4.0
+
+Dauer ca. 15–20 Minuten, das Backend ist dabei ca. 1 Minute nicht
 erreichbar.
 
-## Was sich ändert
+### Was sich ändert
 
 Für die Benutzer:
 
@@ -36,14 +178,12 @@ Für den Betrieb:
 | `.env` | `JWT_ACCESS_SECRET` muss zufällig und mindestens 32 Zeichen lang sein, sonst startet das Backend nicht. `JWT_REFRESH_SECRET` wird nicht verwendet und kann entfallen. | Schritt 3 (manuell) |
 | Datenbank | neue Spalten `users.mustChangePassword` und `operations.commanderName` | `update.sh` (`deploy/migrate-1.3.x-to-1.4.0.sql`) |
 | Daten | Berechtigungen br4/br5 setzen, Konten mit Standardpasswort markieren, Upload-Pfade relativ zu `UPLOAD_PATH` speichern | automatisch beim ersten Backend-Start |
-| Datenbank (1.5.0) | sechs neue Tabellen `s2_*` für das Modul S2 Lage | `update.sh` (`deploy/migrate-1.4.1-to-1.5.0.sql`) |
-| Daten (1.5.0) | Berechtigung „S2-Lage führen“ (br6) für Gruppen mit „Gruppenführer“ im Namen | automatisch beim ersten Backend-Start |
 | nginx | `/uploads/` wird nicht mehr direkt ausgeliefert (nur noch angemeldet über die API), zusätzliche Security-Header | Schritt 5 (manuell) |
 | E2E-Tests | Admin-Passwort kommt aus `E2E_ADMIN_PASSWORD` | nur wer Playwright nutzt |
 
-## Produktivsystem
+### Produktivsystem
 
-### Schritt 1: Backup erstellen
+#### Schritt 1: Backup erstellen
 
 ```bash
 sudo bash /var/www/feuerwehrmanagement/scripts/backup.sh
@@ -59,7 +199,7 @@ geht verloren; sonst die Texte bei Bedarf in die Einsatzdetails übernehmen.
 mysql -u FFWVSLB12 -p FFWVSLB12 -e "SELECT COUNT(*) FROM operation_reports WHERE TRIM(content) <> '';"
 ```
 
-### Schritt 2: Node.js prüfen
+#### Schritt 2: Node.js prüfen
 
 ```bash
 node -v
@@ -74,7 +214,7 @@ node -v
 
 `update.sh` bricht mit einer Meldung ab, wenn die Version zu alt ist.
 
-### Schritt 3: `.env` prüfen
+#### Schritt 3: `.env` prüfen
 
 ```bash
 sudo nano /var/www/feuerwehrmanagement/backend/.env
@@ -108,7 +248,7 @@ sudo nano /var/www/feuerwehrmanagement/backend/.env
 5. Optional `COOKIE_SECURE=false` ergänzen (Standard). Nur auf `true` setzen, wenn ein
    TLS-Proxy davor steht, der `X-Forwarded-Proto` nicht weitergibt.
 
-### Schritt 4: Anwendung aktualisieren
+#### Schritt 4: Anwendung aktualisieren
 
 ```bash
 sudo bash /var/www/feuerwehrmanagement/scripts/update.sh /pfad/zum/projekt
@@ -116,7 +256,7 @@ sudo bash /var/www/feuerwehrmanagement/scripts/update.sh /pfad/zum/projekt
 
 Das Skript prüft Node.js, legt ein Backup an, installiert die Abhängigkeiten exakt nach
 Lockfile (`npm ci`), baut Backend und Frontend, führt die SQL-Migrationen
-(`deploy/migrate-1.3.x-to-1.4.0.sql`, `deploy/migrate-1.4.1-to-1.5.0.sql`) aus (idempotent) und startet das Backend neu.
+(`deploy/migrate-1.3.x-to-1.4.0.sql`) aus (idempotent) und startet das Backend neu.
 
 > Ältere `update.sh`-Versionen (1.3.x) fallen bei der Migration auf `prisma db push` zurück,
 > das an `events.bswData` scheitert. Das Skript aktualisiert sich zwar selbst, aber erst am
@@ -140,7 +280,7 @@ Beim ersten Start von 1.4.0 laufen einmalig automatisch:
 
 Jede Datenmigration wird in der Tabelle `settings` vermerkt und läuft nie ein zweites Mal.
 
-### Schritt 5: nginx anpassen
+#### Schritt 5: nginx anpassen
 
 ```bash
 # Security-Header-Snippet installieren
@@ -165,13 +305,13 @@ sudo nginx -t && sudo systemctl reload nginx
 Wer die bestehende Datei lieber von Hand anpasst: den Block `location /uploads/ { ... }`
 entfernen und die `include`-Zeilen für das Snippet wie in der Vorlage ergänzen.
 
-### Schritt 6: Prüfen
+#### Schritt 6: Prüfen
 
 ```bash
 # Backend läuft
 pm2 status feuerwehr-backend
 
-# Datenmigrationen beim Start: drei Zeilen "Datenmigration migration...."
+# Datenmigrationen beim Start: drei Zeilen "Datenmigration migration....", mit 1.5.0 vier
 pm2 logs feuerwehr-backend --lines 100 --nostream | grep Datenmigration
 
 # Security-Header werden gesetzt
@@ -200,7 +340,7 @@ Im Browser (Strg+F5, damit die neue Oberfläche geladen wird):
 Startet das Backend nicht, steht der Grund im Log (`pm2 logs feuerwehr-backend`),
 typischerweise `JWT_ACCESS_SECRET ist ...` (zurück zu Schritt 3).
 
-### Optional: Backend-Tests auf dem Server
+#### Optional: Backend-Tests auf dem Server
 
 ```bash
 sudo -u lb12admin bash /var/www/feuerwehrmanagement/scripts/run-backend-tests.sh /pfad/zum/projekt
@@ -208,7 +348,7 @@ sudo -u lb12admin bash /var/www/feuerwehrmanagement/scripts/run-backend-tests.sh
 
 `backup-integrity.test.ts` listet Datenbankeinträge, deren Datei im Upload-Ordner fehlt.
 
-## Backup-System
+### Backup-System
 
 Der automatische Restore überträgt Datenbank, Uploads und `.env` vom Produktivsystem, aber
 weder den Programmcode noch die nginx-Konfiguration. Auf dem Backup-Rechner deshalb:
@@ -227,7 +367,7 @@ Umstellung funktionieren Downloads: Absolute Altpfade werden zur Laufzeit über 
 Ordnerstruktur (`templates/`, `operations/<id>/`, ...) auf das lokale `UPLOAD_PATH`
 abgebildet.
 
-## Rollback
+### Rollback
 
 ```bash
 # Backup aus Schritt 1 wiederherstellen (Datenbank und Uploads)

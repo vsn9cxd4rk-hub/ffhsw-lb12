@@ -48,7 +48,7 @@ winget install OpenJS.NodeJS.LTS
 Danach neues Terminal öffnen und prüfen:
 
 ```powershell
-node --version   # sollte v20.x.x oder neuer zeigen
+node --version   # mindestens v22.12 (aktuelle LTS: v24.x)
 npm --version
 ```
 
@@ -58,6 +58,12 @@ npm --version
 
 ```powershell
 winget install MariaDB.Server
+```
+
+Für die PDF-Erzeugung (Einsatzbericht, BSW, S2-Lagekarte) zusätzlich LibreOffice:
+
+```powershell
+winget install TheDocumentFoundation.LibreOffice
 ```
 
 Der Installer fragt nach einem Root-Passwort – dieses notieren.
@@ -189,12 +195,10 @@ Im Browser öffnen: <http://localhost:3000>
 
 ### Erstanmeldung
 
-| Feld | Wert |
-|---|---|
-| Benutzername | `admin` |
-| Passwort | `Admin123!` |
-
-> **Direkt nach dem ersten Login das Passwort ändern.**
+Benutzername `admin`. Das Startpasswort ist zufällig und steht am Ende der Ausgabe von
+`npm run prisma:seed` (Block „Erstanmeldung“); alternativ vor dem Seed
+`INITIAL_ADMIN_PASSWORD` in der `.env` setzen. Beim ersten Login muss es geändert werden.
+Ein bestehender `admin` behält sein Passwort, der Seed darf erneut laufen.
 
 ---
 
@@ -230,6 +234,23 @@ cd webapp\frontend
 Remove-Item -Recurse -Force node_modules, dist -ErrorAction SilentlyContinue
 npm install
 ```
+
+### Bestehende Umgebung auf 1.5.0 aktualisieren
+
+Nach `git pull` (1.5.0 bringt Prisma 7, Vite 8 und React 19 mit neuen Abhängigkeiten):
+
+```powershell
+node --version                  # mindestens v22.12
+cd webapp\backend
+npm ci
+npm run prisma:generate         # Prisma 7: Client liegt jetzt in src/generated
+npx prisma db execute --file ..\..\deploy\migrate-1.4.1-to-1.5.0.sql   # S2-Tabellen
+cd ..\frontend
+npm ci
+```
+
+Beim nächsten Backend-Start erhalten Gruppen mit „Gruppenführer“ im Namen die Berechtigung
+„S2-Lage führen“ (br6). Die E2E-Tests lesen das Admin-Passwort aus `E2E_ADMIN_PASSWORD`.
 
 ### Datenbank zurücksetzen
 
@@ -303,4 +324,4 @@ npm install
 ---
 
 *Feuerwehr Management System – Entwicklungs-Setup für Windows*
-*Erstellt: Mai 2026*
+*Erstellt: Mai 2026 | Aktualisiert: Dezember 2026 (Version 1.5.0)*

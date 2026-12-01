@@ -19,12 +19,15 @@ sudo pacman -Syu
 # Benoetigte Pakete installieren
 sudo pacman -S nodejs npm mysql nginx git base-devel
 
-# Node.js Version pruefen (mindestens v22)
+# LibreOffice: wandelt Einsatzberichte, BSW-Berichte und die S2-Lagekarte in PDF um
+sudo pacman -S libreoffice-fresh
+
+# Node.js Version pruefen (mindestens v22.12, empfohlen 24 LTS)
 node --version
 npm --version
 ```
 
-Falls Node.js 22 oder neuer nicht verfuegbar ist:
+Falls Node.js 22.12 oder neuer nicht verfuegbar ist:
 
 ```bash
 # Alternative: nvm (Node Version Manager)
@@ -103,14 +106,14 @@ sudo su - lb12admin
 cp -r /pfad/zum/projekt/webapp/backend/* /var/www/feuerwehrmanagement/backend/
 cd /var/www/feuerwehrmanagement/backend
 
-# Dependencies installieren
-npm install --production=false
+# Dependencies exakt nach Lockfile installieren (inkl. devDependencies fuer den Build)
+npm ci
+
+# Prisma Client generieren (Prisma 7: landet in src/generated, muss VOR dem Build laufen)
+npm run prisma:generate
 
 # TypeScript kompilieren
 npm run build
-
-# Prisma Client generieren
-npm run prisma:generate
 ```
 
 ### Konfiguration (.env)
@@ -286,10 +289,10 @@ sudo certbot --nginx -d deine-domain.de
 ## 10. Erster Login
 
 1. Browser oeffnen: `http://<server-ip>` oder `http://localhost`
-2. Anmelden mit:
-   - **Benutzername:** `admin`
-   - **Passwort:** `Admin123!`
-3. **Sofort das Passwort aendern!** (Rechts oben auf Benutzername klicken > Passwort aendern)
+2. Anmelden mit Benutzername `admin` und dem Startpasswort aus der Ausgabe von
+   `npm run prisma:seed` (Block „Erstanmeldung“, zufaellig erzeugt; alternativ vorher
+   `INITIAL_ADMIN_PASSWORD` in der `.env` setzen).
+3. Beim ersten Login fordert die Anwendung zum Passwortwechsel auf.
 
 ---
 
@@ -317,20 +320,14 @@ mysqldump -u FFWVSLB12 -p FFWVSLB12 > /var/www/feuerwehrmanagement/backups/backu
 
 ### Update einspielen
 
-```bash
-# 1. Neuen Quellcode holen
-# 2. Backend neu bauen
-cd /var/www/feuerwehrmanagement/backend
-npm install --production=false
-npm run build
-npm run prisma:generate
-pm2 restart feuerwehr-backend
+Updates laufen ueber `update.sh` (Backup, `npm ci`, Build, SQL-Migrationen, Neustart):
 
-# 3. Frontend neu bauen
-cd /pfad/zum/projekt/webapp/frontend
-npm run build
-cp -r dist/* /var/www/feuerwehrmanagement/frontend/
+```bash
+sudo bash /var/www/feuerwehrmanagement/scripts/update.sh /pfad/zum/projekt
 ```
+
+Versionsspezifische Schritte (z.B. neues `update.sh` vorab kopieren beim Update auf 1.5.0)
+stehen in [UPDATE-MANJARO.md](UPDATE-MANJARO.md). Diese Anleitung immer zuerst lesen.
 
 ---
 
@@ -498,4 +495,4 @@ chmod +x scripts/run-backend-tests.sh
 ---
 
 *Feuerwehr Management System - Installationsanleitung fuer Manjaro Linux*
-*Erstellt: April 2026 | Aktualisiert: Juli 2026*
+*Erstellt: April 2026 | Aktualisiert: Dezember 2026 (Version 1.5.0)*

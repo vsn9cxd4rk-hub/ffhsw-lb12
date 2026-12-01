@@ -45,11 +45,14 @@ brew --version
 # Node.js 24, MySQL/MariaDB, Git
 brew install node@24 mariadb git
 
+# LibreOffice für die PDF-Erzeugung (Einsatzbericht, BSW, S2-Lagekarte)
+brew install --cask libreoffice
+
 # node@24 in PATH hängen
 brew link --overwrite --force node@24
 
 # Versionen prüfen
-node --version    # sollte v20.x.x zeigen
+node --version    # mindestens v22.12, mit node@24 also v24.x
 npm --version
 git --version
 ```
@@ -222,12 +225,10 @@ Im Browser öffnen: <http://localhost:3000>
 
 ### Erstanmeldung
 
-| Feld | Wert |
-|---|---|
-| Benutzername | `admin` |
-| Passwort | `Admin123!` |
-
-> **Direkt nach dem ersten Login das Passwort ändern.**
+Benutzername `admin`. Das Startpasswort ist zufällig und steht am Ende der Ausgabe von
+`npm run prisma:seed` (Block „Erstanmeldung“); alternativ vor dem Seed
+`INITIAL_ADMIN_PASSWORD` in der `.env` setzen. Beim ersten Login muss es geändert werden.
+Ein bestehender `admin` behält sein Passwort, der Seed darf erneut laufen.
 
 ### Datenbank visuell ansehen
 
@@ -266,9 +267,16 @@ cd webapp/frontend
 npx playwright install
 
 # Backend + Frontend müssen laufen, dann:
+export E2E_ADMIN_PASSWORD='<Passwort von admin>'   # Pflicht, sonst bricht der Login-Schritt ab
 npm run test:e2e          # headless
 npm run test:e2e:ui       # interaktiver UI-Modus
+
+# Alternativ das Passwort als E2E_ADMIN_PASSWORD in webapp/backend/.env eintragen und:
+node --env-file=../backend/.env node_modules/@playwright/test/cli.js test
 ```
+
+Die Tests legen Daten mit festen Präfixen an (`PW-…`, `Test-…`) und räumen sie am Ende auf
+(`npm run e2e:cleanup` im Backend, falls ein Lauf abbricht).
 
 ---
 
@@ -334,6 +342,23 @@ npm start         # startet kompilierte Version
 mariadb-dump -u FFWVSLB12 -p'Ffw#VSLB12!25' FFWVSLB12 \
   > ~/Desktop/ffwvslb12-$(date +%Y%m%d).sql
 ```
+
+### Bestehende Umgebung auf 1.5.0 aktualisieren
+
+Nach `git pull` (1.5.0 bringt Prisma 7, Vite 8 und React 19 mit neuen Abhängigkeiten):
+
+```bash
+node --version                  # mindestens v22.12
+cd webapp/backend
+npm ci
+npm run prisma:generate         # Prisma 7: Client liegt jetzt in src/generated
+npx prisma db execute --file ../../deploy/migrate-1.4.1-to-1.5.0.sql   # S2-Tabellen
+cd ../frontend
+npm ci
+```
+
+Beim nächsten Backend-Start erhalten Gruppen mit „Gruppenführer“ im Namen die Berechtigung
+„S2-Lage führen“ (br6). Die E2E-Tests lesen das Admin-Passwort aus `E2E_ADMIN_PASSWORD`.
 
 ### Datenbank zurücksetzen
 
@@ -439,4 +464,4 @@ feuerwehr-management/
 ---
 
 *Feuerwehr Management System – Entwicklungs-Setup für macOS*
-*Erstellt: Mai 2026*
+*Erstellt: Mai 2026 | Aktualisiert: Dezember 2026 (Version 1.5.0)*
