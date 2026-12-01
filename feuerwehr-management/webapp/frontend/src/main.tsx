@@ -35,6 +35,18 @@ localStorage.removeItem('fuerwehr-auth');
 
 void restoreSession();
 
+// Pages are loaded on demand. After an update an open tab still references the old chunk
+// names, which no longer exist on the server: reload once to get the new version.
+window.addEventListener('vite:preloadError', (event) => {
+  const key = 'chunk-reload-at';
+  let last = 0;
+  try { last = Number(sessionStorage.getItem(key)) || 0; } catch { /* storage blocked */ }
+  if (Date.now() - last < 10_000) return; // reload did not help, don't loop
+  try { sessionStorage.setItem(key, String(Date.now())); } catch { /* storage blocked */ }
+  event.preventDefault();
+  window.location.reload();
+});
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>

@@ -1,36 +1,39 @@
-import React from 'react';
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Layout } from './components/layout/Layout';
+import { LoadingSpinner } from './components/ui/LoadingSpinner';
 import { LoginPage } from './pages/auth/LoginPage';
 import { DashboardPage } from './pages/dashboard/DashboardPage';
-import { MembersPage } from './pages/members/MembersPage';
-import { MemberDetailPage } from './pages/members/MemberDetailPage';
-import { MemberFormPage } from './pages/members/MemberFormPage';
-import { VehiclesPage } from './pages/vehicles/VehiclesPage';
-import { VehicleDetailPage } from './pages/vehicles/VehicleDetailPage';
-import { InventoryPage } from './pages/inventory/InventoryPage';
-import { ArticleDetailPage } from './pages/inventory/ArticleDetailPage';
-import { InspectionBookPage } from './pages/inspections/InspectionBookPage';
-import { DefectsPage } from './pages/defects/DefectsPage';
-import { OperationsPage } from './pages/operations/OperationsPage';
-import { OperationDetailPage } from './pages/operations/OperationDetailPage';
-import { EventsPage } from './pages/events/EventsPage';
-import { EventDetailPage } from './pages/events/EventDetailPage';
-import { AttendancePage } from './pages/events/AttendancePage';
-import { TrainingPage } from './pages/training/TrainingPage';
-import { SettingsPage } from './pages/settings/SettingsPage';
 import { ChangePasswordPage } from './pages/auth/ChangePasswordPage';
-import { HelpPage } from './pages/help/HelpPage';
-import { UsersPage } from './pages/users/UsersPage';
-import { ScanPage } from './pages/scan/ScanPage';
-import { StatisticsPage } from './pages/statistics/StatisticsPage';
-import { ThirdPartyLicensesPage } from './pages/about/ThirdPartyLicensesPage';
 import { RequireAdmin } from './components/layout/RequireAdmin';
 import { RequirePermission } from './components/layout/RequirePermission';
 import { BIT_VEHICLES, BIT_OPERATIONS, BIT_EQUIPMENT, BIT_S2 } from './config/permissionBits';
-import { S2LagenPage } from './pages/s2/S2LagenPage';
-import { S2LageDetailPage } from './pages/s2/S2LageDetailPage';
 
+// Pages load on demand (own chunks), so the first load only fetches login, layout and dashboard.
+// The Suspense boundary is around the Outlet in Layout, the sidebar stays while a page loads.
+const MembersPage = lazy(() => import('./pages/members/MembersPage').then((m) => ({ default: m.MembersPage })));
+const MemberDetailPage = lazy(() => import('./pages/members/MemberDetailPage').then((m) => ({ default: m.MemberDetailPage })));
+const MemberFormPage = lazy(() => import('./pages/members/MemberFormPage').then((m) => ({ default: m.MemberFormPage })));
+const VehiclesPage = lazy(() => import('./pages/vehicles/VehiclesPage').then((m) => ({ default: m.VehiclesPage })));
+const VehicleDetailPage = lazy(() => import('./pages/vehicles/VehicleDetailPage').then((m) => ({ default: m.VehicleDetailPage })));
+const InventoryPage = lazy(() => import('./pages/inventory/InventoryPage').then((m) => ({ default: m.InventoryPage })));
+const ArticleDetailPage = lazy(() => import('./pages/inventory/ArticleDetailPage').then((m) => ({ default: m.ArticleDetailPage })));
+const InspectionBookPage = lazy(() => import('./pages/inspections/InspectionBookPage').then((m) => ({ default: m.InspectionBookPage })));
+const DefectsPage = lazy(() => import('./pages/defects/DefectsPage').then((m) => ({ default: m.DefectsPage })));
+const OperationsPage = lazy(() => import('./pages/operations/OperationsPage').then((m) => ({ default: m.OperationsPage })));
+const OperationDetailPage = lazy(() => import('./pages/operations/OperationDetailPage').then((m) => ({ default: m.OperationDetailPage })));
+const EventsPage = lazy(() => import('./pages/events/EventsPage').then((m) => ({ default: m.EventsPage })));
+const EventDetailPage = lazy(() => import('./pages/events/EventDetailPage').then((m) => ({ default: m.EventDetailPage })));
+const AttendancePage = lazy(() => import('./pages/events/AttendancePage').then((m) => ({ default: m.AttendancePage })));
+const TrainingPage = lazy(() => import('./pages/training/TrainingPage').then((m) => ({ default: m.TrainingPage })));
+const SettingsPage = lazy(() => import('./pages/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+const HelpPage = lazy(() => import('./pages/help/HelpPage').then((m) => ({ default: m.HelpPage })));
+const UsersPage = lazy(() => import('./pages/users/UsersPage').then((m) => ({ default: m.UsersPage })));
+const ScanPage = lazy(() => import('./pages/scan/ScanPage').then((m) => ({ default: m.ScanPage })));
+const StatisticsPage = lazy(() => import('./pages/statistics/StatisticsPage').then((m) => ({ default: m.StatisticsPage })));
+const ThirdPartyLicensesPage = lazy(() => import('./pages/about/ThirdPartyLicensesPage').then((m) => ({ default: m.ThirdPartyLicensesPage })));
+const S2LagenPage = lazy(() => import('./pages/s2/S2LagenPage').then((m) => ({ default: m.S2LagenPage })));
+const S2LageDetailPage = lazy(() => import('./pages/s2/S2LageDetailPage').then((m) => ({ default: m.S2LageDetailPage })));
 
 export default function App() {
   return (
@@ -38,7 +41,7 @@ export default function App() {
       <Routes>
         {/* Public routes */}
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/scan/:id" element={<ScanPage />} />
+        <Route path="/scan/:id" element={<Suspense fallback={<LoadingSpinner />}><ScanPage /></Suspense>} />
 
         {/* Protected routes */}
         <Route element={<Layout />}>

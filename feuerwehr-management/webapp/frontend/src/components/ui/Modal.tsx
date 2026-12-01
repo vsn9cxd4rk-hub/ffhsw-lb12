@@ -1,5 +1,5 @@
 import React, { Fragment } from 'react';
-import { Dialog, Transition } from '@headlessui/react';
+import { Dialog, DialogPanel, DialogTitle, Transition, TransitionChild } from '@headlessui/react';
 import { XMarkIcon } from '@heroicons/react/24/outline';
 import { cn } from '../../utils/cn';
 
@@ -23,7 +23,7 @@ export function Modal({ isOpen, onClose, title, children, footer, size = 'md' }:
   return (
     <Transition appear show={isOpen} as={Fragment}>
       <Dialog as="div" className="relative z-50" onClose={onClose}>
-        <Transition.Child
+        <TransitionChild
           as={Fragment}
           enter="ease-out duration-200"
           enterFrom="opacity-0"
@@ -33,11 +33,11 @@ export function Modal({ isOpen, onClose, title, children, footer, size = 'md' }:
           leaveTo="opacity-0"
         >
           <div className="fixed inset-0 bg-black/40" />
-        </Transition.Child>
+        </TransitionChild>
 
         <div className="fixed inset-0 overflow-y-auto">
           <div className="flex min-h-full items-center justify-center p-4">
-            <Transition.Child
+            <TransitionChild
               as={Fragment}
               enter="ease-out duration-200"
               enterFrom="opacity-0 scale-95"
@@ -46,7 +46,7 @@ export function Modal({ isOpen, onClose, title, children, footer, size = 'md' }:
               leaveFrom="opacity-100 scale-100"
               leaveTo="opacity-0 scale-95"
             >
-              <Dialog.Panel
+              <DialogPanel
                 className={cn(
                   'w-full bg-white rounded-xl shadow-xl transform transition-all',
                   sizeClasses[size]
@@ -54,9 +54,9 @@ export function Modal({ isOpen, onClose, title, children, footer, size = 'md' }:
               >
                 {title && (
                   <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
-                    <Dialog.Title className="text-base font-semibold text-gray-900">
+                    <DialogTitle className="text-base font-semibold text-gray-900">
                       {title}
-                    </Dialog.Title>
+                    </DialogTitle>
                     <button
                       onClick={onClose}
                       className="text-gray-400 hover:text-gray-600 transition-colors"
@@ -71,8 +71,8 @@ export function Modal({ isOpen, onClose, title, children, footer, size = 'md' }:
                     {footer}
                   </div>
                 )}
-              </Dialog.Panel>
-            </Transition.Child>
+              </DialogPanel>
+            </TransitionChild>
           </div>
         </div>
       </Dialog>

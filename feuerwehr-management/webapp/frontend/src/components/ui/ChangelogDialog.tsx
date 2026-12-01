@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react';
-import { Dialog, Transition } from '@headlessui/react';
+import { Dialog, DialogPanel, DialogTitle, Transition, TransitionChild } from '@headlessui/react';
 import { XMarkIcon } from '@heroicons/react/24/outline';
 import { CHANGELOG, currentChangelogEntry } from '../../config/changelog';
 import { useIsAdmin } from '../../hooks/usePermission';
@@ -22,27 +22,27 @@ export function ChangelogDialog({ isOpen, onClose }: ChangelogDialogProps) {
   return (
     <Transition appear show={isOpen} as={Fragment}>
       <Dialog as="div" className="relative z-60" onClose={close}>
-        <Transition.Child
+        <TransitionChild
           as={Fragment}
           enter="ease-out duration-200" enterFrom="opacity-0" enterTo="opacity-100"
           leave="ease-in duration-150" leaveFrom="opacity-100" leaveTo="opacity-0"
         >
           <div className="fixed inset-0 bg-black/40" />
-        </Transition.Child>
+        </TransitionChild>
 
         <div className="fixed inset-0 overflow-y-auto">
           <div className="flex min-h-full items-center justify-center p-4">
-            <Transition.Child
+            <TransitionChild
               as={Fragment}
               enter="ease-out duration-200" enterFrom="opacity-0 scale-95" enterTo="opacity-100 scale-100"
               leave="ease-in duration-150" leaveFrom="opacity-100 scale-100" leaveTo="opacity-0 scale-95"
             >
-              <Dialog.Panel className="w-full max-w-2xl bg-white rounded-xl shadow-xl transform transition-all">
+              <DialogPanel className="w-full max-w-2xl bg-white rounded-xl shadow-xl transform transition-all">
                 <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
                   <div>
-                    <Dialog.Title className="text-base font-semibold text-gray-900">
+                    <DialogTitle className="text-base font-semibold text-gray-900">
                       {entry ? `Neu in Version ${entry.version}` : 'Änderungen'}
-                    </Dialog.Title>
+                    </DialogTitle>
                     {entry && (
                       <p className="text-xs text-gray-500 mt-0.5">
                         {formatDate(entry.date)} · Änderungen gegenüber Version {entry.previousVersion}
@@ -102,8 +102,8 @@ export function ChangelogDialog({ isOpen, onClose }: ChangelogDialogProps) {
                     Schließen
                   </button>
                 </div>
-              </Dialog.Panel>
-            </Transition.Child>
+              </DialogPanel>
+            </TransitionChild>
           </div>
         </div>
       </Dialog>

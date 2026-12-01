@@ -1,5 +1,5 @@
 import React, { Fragment, useState } from 'react';
-import { Menu, Transition, Popover } from '@headlessui/react';
+import { Menu, MenuButton, MenuItem, MenuItems, Popover, PopoverButton, PopoverPanel, Transition } from '@headlessui/react';
 import {
   Bars3Icon,
   UserCircleIcon,
@@ -71,7 +71,7 @@ export function Header({ onMenuClick, pageTitle }: HeaderProps) {
 
         {/* Notifications */}
         <Popover as="div" className="relative">
-          <Popover.Button className="p-2 rounded-md text-gray-500 hover:bg-gray-100 relative focus:outline-hidden">
+          <PopoverButton className="p-2 rounded-md text-gray-500 hover:bg-gray-100 relative focus:outline-hidden">
             <BellIcon className="h-5 w-5" />
             {notifCount > 0 && (
               <span className={`absolute -top-0.5 -right-0.5 h-4.5 w-4.5 flex items-center justify-center rounded-full text-[10px] font-bold text-white ${hasRed ? 'bg-red-500' : 'bg-yellow-500'}`}
@@ -79,7 +79,7 @@ export function Header({ onMenuClick, pageTitle }: HeaderProps) {
                 {notifCount}
               </span>
             )}
-          </Popover.Button>
+          </PopoverButton>
 
           <Transition
             as={Fragment}
@@ -90,7 +90,7 @@ export function Header({ onMenuClick, pageTitle }: HeaderProps) {
             leaveFrom="opacity-100 translate-y-0"
             leaveTo="opacity-0 translate-y-1"
           >
-            <Popover.Panel className="absolute right-0 mt-2 w-96 bg-white rounded-lg shadow-xl border border-gray-200 focus:outline-hidden z-50">
+            <PopoverPanel className="absolute right-0 mt-2 w-96 bg-white rounded-lg shadow-xl border border-gray-200 focus:outline-hidden z-50">
               <div className="px-4 py-3 border-b border-gray-100">
                 <p className="text-sm font-semibold text-gray-900">Benachrichtigungen</p>
               </div>
@@ -103,7 +103,7 @@ export function Header({ onMenuClick, pageTitle }: HeaderProps) {
                   <ul className="divide-y divide-gray-100">
                     {notifications.map(n => (
                       <li key={n.id}>
-                        <Popover.Button
+                        <PopoverButton
                           as="button"
                           onClick={() => n.link && navigate(n.link)}
                           className="w-full text-left px-4 py-3 hover:bg-gray-50 transition-colors flex gap-3"
@@ -119,24 +119,24 @@ export function Header({ onMenuClick, pageTitle }: HeaderProps) {
                             </p>
                             <p className="text-xs text-gray-500 mt-0.5">{n.message}</p>
                           </div>
-                        </Popover.Button>
+                        </PopoverButton>
                       </li>
                     ))}
                   </ul>
                 )}
               </div>
-            </Popover.Panel>
+            </PopoverPanel>
           </Transition>
         </Popover>
 
         {/* User menu */}
         <Menu as="div" className="relative">
-          <Menu.Button className="flex items-center gap-2 p-1.5 rounded-md hover:bg-gray-100 transition-colors">
+          <MenuButton className="flex items-center gap-2 p-1.5 rounded-md hover:bg-gray-100 transition-colors">
             <UserCircleIcon className="h-7 w-7 text-gray-500" />
             <span className="hidden sm:block text-sm font-medium text-gray-700">
               {user?.name || user?.username}
             </span>
-          </Menu.Button>
+          </MenuButton>
 
           <Transition
             as={Fragment}
@@ -147,13 +147,13 @@ export function Header({ onMenuClick, pageTitle }: HeaderProps) {
             leaveFrom="opacity-100 scale-100"
             leaveTo="opacity-0 scale-95"
           >
-            <Menu.Items className="absolute right-0 mt-1 w-48 bg-white rounded-md shadow-lg border border-gray-200 focus:outline-hidden">
+            <MenuItems className="absolute right-0 mt-1 w-48 bg-white rounded-md shadow-lg border border-gray-200 focus:outline-hidden">
               <div className="px-4 py-3 border-b border-gray-100">
                 <p className="text-sm font-medium text-gray-900">{user?.name || user?.username}</p>
                 <p className="text-xs text-gray-500">{user?.email || user?.username}</p>
               </div>
               <div className="py-1">
-                <Menu.Item>
+                <MenuItem>
                   {({ active }) => (
                     <button
                       onClick={() => navigate('/password')}
@@ -163,8 +163,8 @@ export function Header({ onMenuClick, pageTitle }: HeaderProps) {
                       Passwort ändern
                     </button>
                   )}
-                </Menu.Item>
-                <Menu.Item>
+                </MenuItem>
+                <MenuItem>
                   {({ active }) => (
                     <button
                       onClick={logout}
@@ -174,9 +174,9 @@ export function Header({ onMenuClick, pageTitle }: HeaderProps) {
                       Abmelden
                     </button>
                   )}
-                </Menu.Item>
+                </MenuItem>
               </div>
-            </Menu.Items>
+            </MenuItems>
           </Transition>
         </Menu>
       </div>
