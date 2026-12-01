@@ -17,7 +17,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:junit": "vitest run --reporter=junit --outputFile=test-results.xml",
-    "e2e:cleanup": "tsx scripts/cleanup-e2e-data.ts"
+    "e2e:cleanup": "tsx scripts/cleanup-e2e-data.ts",
+    "seed:s2-uebung": "tsx scripts/seed-s2-uebung.ts"
   },
   "dependencies": {
     "@prisma/adapter-mariadb": "^7.10.1",
