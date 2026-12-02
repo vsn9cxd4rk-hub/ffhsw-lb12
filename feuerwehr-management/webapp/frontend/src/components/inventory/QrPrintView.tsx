@@ -14,7 +14,7 @@ function QrEtikett({ article, baseUrl }: QrEtikettProps) {
 
   useEffect(() => {
     if (canvasRef.current && article.inventoryNumber) {
-      const url = `${baseUrl}/scan/${article.inventoryNumber}`;
+      const url = `${baseUrl}/scan/${encodeURIComponent(article.inventoryNumber)}`;
       QRCode.toCanvas(canvasRef.current, url, { width: 100, margin: 1 });
     }
   }, [article, baseUrl]);
@@ -42,7 +42,7 @@ export function QrSingleView({ article, baseUrl, onPrint }: QrSingleProps) {
 
   useEffect(() => {
     if (article.inventoryNumber) {
-      const url = `${baseUrl}/scan/${article.inventoryNumber}`;
+      const url = `${baseUrl}/scan/${encodeURIComponent(article.inventoryNumber)}`;
       QRCode.toDataURL(url, { width: 200, margin: 2 }).then(setQrDataUrl);
     }
   }, [article, baseUrl]);
@@ -81,7 +81,7 @@ function buildLabelHtml(title: string, width: string, graphic: string, lines: { 
 // Opens a print window with a QR code label for the article.
 export async function printQrLabel(article: Article, baseUrl: string) {
   if (!article.inventoryNumber) return;
-  const url = await QRCode.toDataURL(`${baseUrl}/scan/${article.inventoryNumber}`, { width: 200, margin: 2 });
+  const url = await QRCode.toDataURL(`${baseUrl}/scan/${encodeURIComponent(article.inventoryNumber)}`, { width: 200, margin: 2 });
   openPrintWindow(buildLabelHtml('QR Etikett', '40mm', `<img src="${escapeHtml(url)}"/>`, [
     { cls: 'inv', text: article.inventoryNumber },
     { cls: 'name', text: article.name },

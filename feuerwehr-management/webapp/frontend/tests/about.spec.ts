@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'fs';
+import { CHANGELOG } from '../src/config/changelog';
 
 // Über-Dialog: Version aus package.json, Changelog der aktuellen Version, Drittanbieter-Liste
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf-8')) as { version: string };
@@ -11,7 +12,8 @@ test('Über-Dialog mit Version, Changelog und Drittanbieter-Bibliotheken', async
 
   // Changelog of the running version (first entry of changelog.ts)
   await page.getByRole('button', { name: `Version ${version}` }).click();
-  await expect(page.getByText(/Neues Modul S2 Lage/).first()).toBeVisible();
+  expect(CHANGELOG[0].version).toBe(version);
+  await expect(page.getByText(CHANGELOG[0].summary).first()).toBeVisible();
   await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: 'Drittanbieter-Bibliotheken' }).click();

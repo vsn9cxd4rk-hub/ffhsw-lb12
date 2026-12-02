@@ -2,11 +2,16 @@ import { Request, Response } from 'express';
 import { prisma } from '../config/database';
 import { sendSuccess, sendError } from '../utils/response';
 import { addMonths } from '../utils/dates';
+import { BIT_EQUIPMENT, BIT_OPERATIONS, BIT_VEHICLES } from '../config/permissionBits';
 
 export async function getDashboardStats(req: Request, res: Response): Promise<void> {
   try {
-    // G25/G26/G30 dates are health data (Art. 9 DSGVO) - only admins see them
+    // G25/G26/G30 dates are health data (Art. 9 DSGVO) - only admins see them.
+    // Module details (recent operations, vehicle/equipment inspections) are gated by their module bits.
     const isAdmin = !!req.user?.isAdmin;
+    const canOps = isAdmin || !!req.user?.permissions?.[BIT_OPERATIONS];
+    const canVehicles = isAdmin || !!req.user?.permissions?.[BIT_VEHICLES];
+    const canEquipment = isAdmin || !!req.user?.permissions?.[BIT_EQUIPMENT];
     const currentYear = new Date().getFullYear();
     const yearStart = new Date(currentYear, 0, 1);
     const yearEnd = new Date(currentYear + 1, 0, 1);
@@ -28,28 +33,34 @@ export async function getDashboardStats(req: Request, res: Response): Promise<vo
       prisma.member.count({ where: { isInactive: false, deletedAt: null, group: { name: 'Einsatzabteilung' } } }),
       prisma.vehicle.count({ where: { isRetired: false } }),
       prisma.operation.count({ where: { date: { gte: yearStart, lt: yearEnd } } }),
-      prisma.operation.findMany({
-        orderBy: [{ date: 'desc' }, { alarmTime: 'desc' }],
-        take: 5,
-        select: { id: true, date: true, location: true, keyword: true, leaderCount: true, memberCount: true },
-      }),
+      canOps
+        ? prisma.operation.findMany({
+          orderBy: [{ date: 'desc' }, { alarmTime: 'desc' }],
+          take: 5,
+          select: { id: true, date: true, location: true, keyword: true, leaderCount: true, memberCount: true },
+        })
+        : Promise.resolve([]),
       // No lower bound: an overdue date has to stay on the dashboard (red) until it is
       // renewed. Retired vehicles and former members are left out instead.
-      prisma.vehicleInspection.findMany({
-        where: {
-          vehicle: { isRetired: false },
-          OR: [
-            { tuevDate: { lte: reminderDate } },
-            { spDate: { lte: reminderDate } },
-            { serviceDate: { lte: reminderDate } },
-          ],
-        },
-        include: { vehicle: { select: { name: true } } },
-      }),
-      prisma.equipmentInspection.findMany({
-        where: { nextInspection: { lte: reminderDate }, vehicle: { isRetired: false } },
-        include: { vehicle: { select: { name: true } } },
-      }),
+      canVehicles
+        ? prisma.vehicleInspection.findMany({
+          where: {
+            vehicle: { isRetired: false },
+            OR: [
+              { tuevDate: { lte: reminderDate } },
+              { spDate: { lte: reminderDate } },
+              { serviceDate: { lte: reminderDate } },
+            ],
+          },
+          include: { vehicle: { select: { name: true } } },
+        })
+        : Promise.resolve([]),
+      canVehicles
+        ? prisma.equipmentInspection.findMany({
+          where: { nextInspection: { lte: reminderDate }, vehicle: { isRetired: false } },
+          include: { vehicle: { select: { name: true } } },
+        })
+        : Promise.resolve([]),
       isAdmin
         ? prisma.memberExamination.findMany({
           where: {
@@ -65,16 +76,18 @@ export async function getDashboardStats(req: Request, res: Response): Promise<vo
         })
         : Promise.resolve([]),
       // Articles with inspection interval (excluding decommissioned) and their latest inspection
-      prisma.article.findMany({
-        where: {
-          inspectionInterval: { not: null },
-          isDecommissioned: false,
-          decommissionedDate: null,
-        },
-        include: {
-          inspections: { orderBy: { inspectedAt: 'desc' }, take: 1 },
-        },
-      }),
+      canEquipment
+        ? prisma.article.findMany({
+          where: {
+            inspectionInterval: { not: null },
+            isDecommissioned: false,
+            decommissionedDate: null,
+          },
+          include: {
+            inspections: { orderBy: { inspectedAt: 'desc' }, take: 1 },
+          },
+        })
+        : Promise.resolve([]),
     ]);
 
     // Build upcoming inspections list with traffic light status
@@ -179,14 +192,18 @@ export async function getDashboardStats(req: Request, res: Response): Promise<vo
       upcomingMedicalExams: upcomingMedicalExamsList.sort((a, b) => a.dueDate.localeCompare(b.dueDate)),
     });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function getStatistics(req: Request, res: Response): Promise<void> {
   try {
     const { type } = req.params;
-    const year = req.query.year ? parseInt(req.query.year as string) : new Date().getFullYear();
+    const year = req.query.year ? parseInt(req.query.year as string, 10) : new Date().getFullYear();
+    if (!Number.isInteger(year) || year < 1900 || year > 2200) {
+      sendError(res, 'Ungültiges Jahr', 400);
+      return;
+    }
     const yearStart = new Date(year, 0, 1);
     const yearEnd = new Date(year + 1, 0, 1);
 
@@ -414,84 +431,91 @@ export async function getStatistics(req: Request, res: Response): Promise<void> 
       sendError(res, 'Unbekannter Statistiktyp', 400);
     }
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function getNotifications(req: Request, res: Response): Promise<void> {
   try {
+    const isAdmin = !!req.user?.isAdmin;
+    const canVehicles = isAdmin || !!req.user?.permissions?.[BIT_VEHICLES];
+    const canEquipment = isAdmin || !!req.user?.permissions?.[BIT_EQUIPMENT];
     const now = new Date();
     const twoMonths = addMonths(new Date(), 2);
 
     const notifications: Array<{ id: string; type: string; severity: 'red' | 'yellow' | 'info'; title: string; message: string; link?: string }> = [];
 
-    // 1. Überfällige Prüfungen (rot)
-    const articlesWithInterval = await prisma.article.findMany({
-      where: { inspectionInterval: { not: null }, isDecommissioned: false, decommissionedDate: null },
-      include: { inspections: { orderBy: { inspectedAt: 'desc' }, take: 1 } },
-    });
+    // 1. Überfällige Prüfungen (rot) – nur mit Gerätewart-Berechtigung
+    if (canEquipment) {
+      const articlesWithInterval = await prisma.article.findMany({
+        where: { inspectionInterval: { not: null }, isDecommissioned: false, decommissionedDate: null },
+        include: { inspections: { orderBy: { inspectedAt: 'desc' }, take: 1 } },
+      });
 
-    let overdueCount = 0;
-    let dueCount = 0;
-    for (const a of articlesWithInterval) {
-      if (a.inspections.length === 0) {
-        overdueCount++;
-      } else {
-        const next = a.inspections[0].nextDueDate;
-        if (next && next <= now) overdueCount++;
-        else if (next && next <= twoMonths) dueCount++;
+      let overdueCount = 0;
+      let dueCount = 0;
+      for (const a of articlesWithInterval) {
+        if (a.inspections.length === 0) {
+          overdueCount++;
+        } else {
+          const next = a.inspections[0].nextDueDate;
+          if (next && next <= now) overdueCount++;
+          else if (next && next <= twoMonths) dueCount++;
+        }
+      }
+
+      if (overdueCount > 0) {
+        notifications.push({
+          id: 'insp-overdue', type: 'inspection', severity: 'red',
+          title: `${overdueCount} Prüfung${overdueCount > 1 ? 'en' : ''} überfällig`,
+          message: 'Geräteprüfungen sind überfällig und müssen dringend durchgeführt werden.',
+          link: '/inspections',
+        });
+      }
+      if (dueCount > 0) {
+        notifications.push({
+          id: 'insp-due', type: 'inspection', severity: 'yellow',
+          title: `${dueCount} Prüfung${dueCount > 1 ? 'en' : ''} demnächst fällig`,
+          message: 'Geräteprüfungen werden in den nächsten 2 Monaten fällig.',
+          link: '/inspections',
+        });
+      }
+
+      // 2. Offene Mängel (rot für critical/high, gelb für medium)
+      const openDefects = await prisma.articleDefect.groupBy({
+        by: ['severity'],
+        where: { status: { in: ['open', 'in_progress'] } },
+        _count: true,
+      });
+
+      const criticalDefects = openDefects.filter(d => d.severity === 'critical' || d.severity === 'high').reduce((sum, d) => sum + d._count, 0);
+      const mediumDefects = openDefects.filter(d => d.severity === 'medium').reduce((sum, d) => sum + d._count, 0);
+
+      if (criticalDefects > 0) {
+        notifications.push({
+          id: 'defect-critical', type: 'defect', severity: 'red',
+          title: `${criticalDefects} kritische${criticalDefects > 1 ? '' : 'r'} Mangel/Mängel offen`,
+          message: 'Es gibt offene Mängel mit hohem oder kritischem Schweregrad.',
+          link: '/defects',
+        });
+      }
+      if (mediumDefects > 0) {
+        notifications.push({
+          id: 'defect-medium', type: 'defect', severity: 'yellow',
+          title: `${mediumDefects} Mangel/Mängel offen`,
+          message: 'Es gibt offene Mängel mit mittlerem Schweregrad.',
+          link: '/defects',
+        });
       }
     }
 
-    if (overdueCount > 0) {
-      notifications.push({
-        id: 'insp-overdue', type: 'inspection', severity: 'red',
-        title: `${overdueCount} Prüfung${overdueCount > 1 ? 'en' : ''} überfällig`,
-        message: 'Geräteprüfungen sind überfällig und müssen dringend durchgeführt werden.',
-        link: '/inspections',
-      });
-    }
-    if (dueCount > 0) {
-      notifications.push({
-        id: 'insp-due', type: 'inspection', severity: 'yellow',
-        title: `${dueCount} Prüfung${dueCount > 1 ? 'en' : ''} demnächst fällig`,
-        message: 'Geräteprüfungen werden in den nächsten 2 Monaten fällig.',
-        link: '/inspections',
-      });
-    }
-
-    // 2. Offene Mängel (rot für critical/high, gelb für medium)
-    const openDefects = await prisma.articleDefect.groupBy({
-      by: ['severity'],
-      where: { status: { in: ['open', 'in_progress'] } },
-      _count: true,
-    });
-
-    const criticalDefects = openDefects.filter(d => d.severity === 'critical' || d.severity === 'high').reduce((sum, d) => sum + d._count, 0);
-    const mediumDefects = openDefects.filter(d => d.severity === 'medium').reduce((sum, d) => sum + d._count, 0);
-
-    if (criticalDefects > 0) {
-      notifications.push({
-        id: 'defect-critical', type: 'defect', severity: 'red',
-        title: `${criticalDefects} kritische${criticalDefects > 1 ? '' : 'r'} Mangel/Mängel offen`,
-        message: 'Es gibt offene Mängel mit hohem oder kritischem Schweregrad.',
-        link: '/defects',
-      });
-    }
-    if (mediumDefects > 0) {
-      notifications.push({
-        id: 'defect-medium', type: 'defect', severity: 'yellow',
-        title: `${mediumDefects} Mangel/Mängel offen`,
-        message: 'Es gibt offene Mängel mit mittlerem Schweregrad.',
-        link: '/defects',
-      });
-    }
-
-    // 3. Fahrzeug-Prüftermine (TÜV, SP)
-    const vehicles = await prisma.vehicle.findMany({
-      where: { isRetired: false },
-      include: { inspection: true },
-    });
+    // 3. Fahrzeug-Prüftermine (TÜV, SP) – nur mit Fahrzeug-Berechtigung
+    const vehicles = canVehicles
+      ? await prisma.vehicle.findMany({
+        where: { isRetired: false },
+        include: { inspection: true },
+      })
+      : [];
 
     for (const v of vehicles) {
       if (!v.inspection) continue;
@@ -548,6 +572,6 @@ export async function getNotifications(req: Request, res: Response): Promise<voi
 
     sendSuccess(res, notifications);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }

@@ -38,9 +38,14 @@ export function S2LageDetailPage() {
   const update = useS2Mutation(id, (changes: Record<string, unknown>) =>
     s2Api.updateLage(id, { ...changes, version: lage!.version }).then((r) => {
       qc.setQueryData<S2LageState>(['s2-lage', id], (old) => old && { ...old, ...r.data.data });
+      qc.invalidateQueries({ queryKey: ['s2-lagen'] });
       return r;
     }));
-  const remove = useS2Mutation(id, () => s2Api.deleteLage(id, lage!.version).then(() => navigate('/s2')));
+  const remove = useS2Mutation(id, () =>
+    s2Api.deleteLage(id, lage!.version).then(() => {
+      qc.invalidateQueries({ queryKey: ['s2-lagen'] });
+      navigate('/s2');
+    }));
 
   if (isLoading) return <LoadingSpinner />;
   if (error || !lage) return <p className="text-red-600">Lage nicht gefunden.</p>;

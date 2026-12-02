@@ -20,7 +20,7 @@ export async function getVehicles(req: Request, res: Response): Promise<void> {
     });
     sendSuccess(res, vehicles);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -32,7 +32,7 @@ export async function createVehicle(req: Request, res: Response): Promise<void> 
     });
     sendSuccess(res, vehicle, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -51,7 +51,7 @@ export async function getVehicle(req: Request, res: Response): Promise<void> {
     if (!vehicle) { sendError(res, 'Fahrzeug nicht gefunden', 404); return; }
     sendSuccess(res, vehicle);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -65,7 +65,7 @@ export async function updateVehicle(req: Request, res: Response): Promise<void> 
     });
     sendSuccess(res, vehicle);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -74,7 +74,7 @@ export async function deleteVehicle(req: Request, res: Response): Promise<void> 
     await prisma.vehicle.delete({ where: { id: parseInt(param(req, 'id')) } });
     sendSuccess(res, { message: 'Fahrzeug gelöscht' });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -102,35 +102,35 @@ export async function upsertVehicleInspection(req: Request, res: Response): Prom
     });
     sendSuccess(res, inspection);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function getLogbook(req: Request, res: Response): Promise<void> {
-  try {
-    const vehicleId = parseInt(param(req, 'id'));
-    const page = parseInt(req.query.page as string) || 1;
-    const limit = 20;
+  const vehicleId = parseInt(param(req, 'id'));
+  const page = Math.max(1, parseInt(req.query.page as string) || 1);
+  const limit = 20;
 
-    const [entries, total] = await Promise.all([
-      prisma.logbookEntry.findMany({
-        where: { vehicleId },
-        orderBy: { date: 'desc' },
-        skip: (page - 1) * limit,
-        take: limit,
-      }),
-      prisma.logbookEntry.count({ where: { vehicleId } }),
-    ]);
-    sendSuccess(res, { data: entries, total, page, pages: Math.ceil(total / limit) });
-  } catch (err) {
-    sendError(res, (err as Error).message);
-  }
+  const [entries, total] = await Promise.all([
+    prisma.logbookEntry.findMany({
+      where: { vehicleId },
+      orderBy: { date: 'desc' },
+      skip: (page - 1) * limit,
+      take: limit,
+    }),
+    prisma.logbookEntry.count({ where: { vehicleId } }),
+  ]);
+  sendSuccess(res, { data: entries, total, page, pages: Math.ceil(total / limit) });
 }
 
 const MILEAGE_ERROR = 'km-Stand Ende darf nicht kleiner als km-Stand Start sein';
 
 function mileageInvalid(start: unknown, end: unknown): boolean {
-  return start != null && end != null && Number(end) < Number(start);
+  const s = start != null && start !== '' ? Number(start) : null;
+  const e = end != null && end !== '' ? Number(end) : null;
+  if (s !== null && (!Number.isFinite(s) || s < 0)) return true;
+  if (e !== null && (!Number.isFinite(e) || e < 0)) return true;
+  return s !== null && e !== null && e < s;
 }
 
 export async function createLogbookEntry(req: Request, res: Response): Promise<void> {
@@ -145,29 +145,30 @@ export async function createLogbookEntry(req: Request, res: Response): Promise<v
     });
     sendSuccess(res, entry, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function updateLogbookEntry(req: Request, res: Response): Promise<void> {
-  try {
-    const id = parseInt(param(req, 'entryId'));
-    // A partial update is checked against the stored value of the other field
-    if (req.body.startMileage != null || req.body.endMileage != null) {
-      const existing = await prisma.logbookEntry.findUnique({ where: { id }, select: { startMileage: true, endMileage: true } });
-      if (existing && mileageInvalid(req.body.startMileage ?? existing.startMileage, req.body.endMileage ?? existing.endMileage)) {
-        sendError(res, MILEAGE_ERROR, 400);
-        return;
-      }
+  const vehicleId = parseInt(param(req, 'id'));
+  const id = parseInt(param(req, 'entryId'));
+  const existing = await prisma.logbookEntry.findFirst({
+    where: { id, vehicleId },
+    select: { id: true, startMileage: true, endMileage: true },
+  });
+  if (!existing) { sendError(res, 'Fahrtenbucheintrag nicht gefunden', 404); return; }
+  // A partial update is checked against the stored value of the other field
+  if (req.body.startMileage != null || req.body.endMileage != null) {
+    if (mileageInvalid(req.body.startMileage ?? existing.startMileage, req.body.endMileage ?? existing.endMileage)) {
+      sendError(res, MILEAGE_ERROR, 400);
+      return;
     }
-    const entry = await prisma.logbookEntry.update({
-      where: { id },
-      data: convertDates(pickWritable('LogbookEntry', req.body, ['vehicleId']), LOGBOOK_DATE_FIELDS) as any,
-    });
-    sendSuccess(res, entry);
-  } catch (err) {
-    sendError(res, (err as Error).message);
   }
+  const entry = await prisma.logbookEntry.update({
+    where: { id },
+    data: convertDates(pickWritable('LogbookEntry', req.body, ['vehicleId']), LOGBOOK_DATE_FIELDS) as any,
+  });
+  sendSuccess(res, entry);
 }
 
 export async function getEquipmentInspections(req: Request, res: Response): Promise<void> {
@@ -179,7 +180,7 @@ export async function getEquipmentInspections(req: Request, res: Response): Prom
     });
     sendSuccess(res, inspections);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -191,19 +192,18 @@ export async function createEquipmentInspection(req: Request, res: Response): Pr
     });
     sendSuccess(res, inspection, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function updateEquipmentInspection(req: Request, res: Response): Promise<void> {
-  try {
-    const id = parseInt(param(req, 'inspId'));
-    const inspection = await prisma.equipmentInspection.update({
-      where: { id },
-      data: convertDates(pickWritable('EquipmentInspection', req.body, ['vehicleId']), EQUIPMENT_INSPECTION_DATE_FIELDS) as any,
-    });
-    sendSuccess(res, inspection);
-  } catch (err) {
-    sendError(res, (err as Error).message);
-  }
+  const vehicleId = parseInt(param(req, 'id'));
+  const id = parseInt(param(req, 'inspId'));
+  const existing = await prisma.equipmentInspection.findFirst({ where: { id, vehicleId }, select: { id: true } });
+  if (!existing) { sendError(res, 'Geräteprüfung nicht gefunden', 404); return; }
+  const inspection = await prisma.equipmentInspection.update({
+    where: { id },
+    data: convertDates(pickWritable('EquipmentInspection', req.body, ['vehicleId']), EQUIPMENT_INSPECTION_DATE_FIELDS) as any,
+  });
+  sendSuccess(res, inspection);
 }

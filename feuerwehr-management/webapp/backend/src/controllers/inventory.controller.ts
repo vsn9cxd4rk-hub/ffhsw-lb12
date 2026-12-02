@@ -42,7 +42,7 @@ export async function getWarehouses(req: Request, res: Response): Promise<void> 
     });
     sendSuccess(res, warehouses);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -51,7 +51,7 @@ export async function createWarehouse(req: Request, res: Response): Promise<void
     const w = await prisma.warehouse.create({ data: pickWritable('Warehouse', req.body) as any });
     sendSuccess(res, w, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -60,7 +60,7 @@ export async function updateWarehouse(req: Request, res: Response): Promise<void
     const w = await prisma.warehouse.update({ where: { id: parseInt(param(req, 'id')) }, data: pickWritable('Warehouse', req.body) });
     sendSuccess(res, w);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -69,7 +69,7 @@ export async function deleteWarehouse(req: Request, res: Response): Promise<void
     await prisma.warehouse.delete({ where: { id: parseInt(param(req, 'id')) } });
     sendSuccess(res, { message: 'Lager gelöscht' });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -82,7 +82,7 @@ export async function getNextInventoryNumber(_req: Request, res: Response): Prom
     });
     sendSuccess(res, { next: nextInventoryNumber(articles.map(a => a.inventoryNumber)) });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -147,7 +147,7 @@ export async function getArticles(req: Request, res: Response): Promise<void> {
     const data = articles.map(({ inspections, ...a }) => ({ ...a, lastInspection: inspections[0] ?? null }));
     sendPaginated(res, data, total, page, limit);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -180,7 +180,7 @@ export async function createArticle(req: Request, res: Response): Promise<void> 
     });
     sendSuccess(res, article, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -202,7 +202,7 @@ export async function getArticle(req: Request, res: Response): Promise<void> {
     if (!article) { sendError(res, 'Artikel nicht gefunden', 404); return; }
     sendSuccess(res, article);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -229,17 +229,19 @@ export async function updateArticle(req: Request, res: Response): Promise<void> 
     });
     sendSuccess(res, article);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function deleteArticle(req: Request, res: Response): Promise<void> {
-  try {
-    await prisma.article.delete({ where: { id: parseInt(param(req, 'id')) } });
-    sendSuccess(res, { message: 'Artikel gelöscht' });
-  } catch (err) {
-    sendError(res, (err as Error).message);
-  }
+  const id = parseInt(param(req, 'id'));
+  const [articleDocs, inspDocs] = await Promise.all([
+    prisma.articleDocument.findMany({ where: { articleId: id }, select: { filePath: true } }),
+    prisma.inspectionDocument.findMany({ where: { inspection: { articleId: id } }, select: { filePath: true } }),
+  ]);
+  await prisma.article.delete({ where: { id } });
+  for (const doc of [...articleDocs, ...inspDocs]) removeUpload(doc.filePath);
+  sendSuccess(res, { message: 'Artikel gelöscht' });
 }
 
 // Assignments
@@ -252,30 +254,30 @@ export async function assignArticle(req: Request, res: Response): Promise<void> 
     });
     sendSuccess(res, assignment, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function updateAssignment(req: Request, res: Response): Promise<void> {
-  try {
-    const a = await prisma.articleAssignment.update({
-      where: { id: parseInt(param(req, 'assignId')) },
-      data: pickWritable('ArticleAssignment', req.body, ['articleId']),
-      include: { warehouse: true },
-    });
-    sendSuccess(res, a);
-  } catch (err) {
-    sendError(res, (err as Error).message);
-  }
+  const articleId = parseInt(param(req, 'id'));
+  const id = parseInt(param(req, 'assignId'));
+  const existing = await prisma.articleAssignment.findFirst({ where: { id, articleId }, select: { id: true } });
+  if (!existing) { sendError(res, 'Zuweisung nicht gefunden', 404); return; }
+  const a = await prisma.articleAssignment.update({
+    where: { id },
+    data: pickWritable('ArticleAssignment', req.body, ['articleId']),
+    include: { warehouse: true },
+  });
+  sendSuccess(res, a);
 }
 
 export async function deleteAssignment(req: Request, res: Response): Promise<void> {
-  try {
-    await prisma.articleAssignment.delete({ where: { id: parseInt(param(req, 'assignId')) } });
-    sendSuccess(res, { message: 'Zuweisung gelöscht' });
-  } catch (err) {
-    sendError(res, (err as Error).message);
-  }
+  const articleId = parseInt(param(req, 'id'));
+  const id = parseInt(param(req, 'assignId'));
+  const existing = await prisma.articleAssignment.findFirst({ where: { id, articleId }, select: { id: true } });
+  if (!existing) { sendError(res, 'Zuweisung nicht gefunden', 404); return; }
+  await prisma.articleAssignment.delete({ where: { id } });
+  sendSuccess(res, { message: 'Zuweisung gelöscht' });
 }
 
 // Article Documents
@@ -288,7 +290,7 @@ export async function getArticleDocuments(req: Request, res: Response): Promise<
     });
     sendSuccess(res, documents);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -313,7 +315,8 @@ export async function uploadArticleDocument(req: Request, res: Response): Promis
     });
     sendSuccess(res, doc, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    discardUpload(req.file);
+    throw err;
   }
 }
 
@@ -323,7 +326,7 @@ export async function downloadArticleDocument(req: Request, res: Response): Prom
     if (!doc) { sendError(res, 'Dokument nicht gefunden', 404); return; }
     sendUpload(res, doc.filePath, doc.fileName, doc.mimeType);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -335,7 +338,7 @@ export async function deleteArticleDocument(req: Request, res: Response): Promis
     await prisma.articleDocument.delete({ where: { id: doc.id } });
     sendSuccess(res, { message: 'Dokument gelöscht' });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -349,7 +352,7 @@ export async function getArticleStandards(req: Request, res: Response): Promise<
     });
     sendSuccess(res, standards);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -361,7 +364,7 @@ export async function createArticleStandard(req: Request, res: Response): Promis
     });
     sendSuccess(res, standard, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -373,7 +376,7 @@ export async function updateArticleStandard(req: Request, res: Response): Promis
     });
     sendSuccess(res, standard);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -382,7 +385,7 @@ export async function deleteArticleStandard(req: Request, res: Response): Promis
     await prisma.articleInspectionStandard.delete({ where: { id: parseInt(param(req, 'stdId')) } });
     sendSuccess(res, { message: 'Prüfnorm gelöscht' });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -396,7 +399,7 @@ export async function getArticleSchedules(req: Request, res: Response): Promise<
     });
     sendSuccess(res, schedules);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -409,7 +412,7 @@ export async function createArticleSchedule(req: Request, res: Response): Promis
     });
     sendSuccess(res, schedule, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -422,7 +425,7 @@ export async function updateArticleSchedule(req: Request, res: Response): Promis
     });
     sendSuccess(res, schedule);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -431,7 +434,7 @@ export async function deleteArticleSchedule(req: Request, res: Response): Promis
     await prisma.articleInspectionSchedule.delete({ where: { id: parseInt(param(req, 'schedId')) } });
     sendSuccess(res, { message: 'Prüfplan gelöscht' });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -469,7 +472,7 @@ export async function getDefects(req: Request, res: Response): Promise<void> {
 
     sendPaginated(res, defects, total, page, limit);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -482,7 +485,7 @@ export async function getDefect(req: Request, res: Response): Promise<void> {
     if (!defect) { sendError(res, 'Mangel nicht gefunden', 404); return; }
     sendSuccess(res, defect);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -500,7 +503,7 @@ export async function createDefect(req: Request, res: Response): Promise<void> {
     });
     sendSuccess(res, defect, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -508,7 +511,7 @@ export async function updateDefect(req: Request, res: Response): Promise<void> {
   try {
     const { reportedAt, resolvedAt, ...rest } = req.body;
     const data: Record<string, unknown> = pickWritable('ArticleDefect', rest);
-    if (reportedAt !== undefined) data.reportedAt = reportedAt ? new Date(reportedAt) : null;
+    if (reportedAt) data.reportedAt = new Date(reportedAt);
     if (resolvedAt !== undefined) data.resolvedAt = resolvedAt ? new Date(resolvedAt) : null;
 
     const defect = await prisma.articleDefect.update({
@@ -518,7 +521,7 @@ export async function updateDefect(req: Request, res: Response): Promise<void> {
     });
     sendSuccess(res, defect);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -527,7 +530,7 @@ export async function deleteDefect(req: Request, res: Response): Promise<void> {
     await prisma.articleDefect.delete({ where: { id: parseInt(param(req, 'id')) } });
     sendSuccess(res, { message: 'Mangel gelöscht' });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -553,7 +556,7 @@ export async function getRepairs(req: Request, res: Response): Promise<void> {
 
     sendPaginated(res, repairs, total, page, limit);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -571,7 +574,7 @@ export async function createRepair(req: Request, res: Response): Promise<void> {
     });
     sendSuccess(res, repair, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -579,7 +582,7 @@ export async function updateRepair(req: Request, res: Response): Promise<void> {
   try {
     const { repairedAt, ...rest } = req.body;
     const data: Record<string, unknown> = pickWritable('ArticleRepair', rest);
-    if (repairedAt !== undefined) data.repairedAt = repairedAt ? new Date(repairedAt) : null;
+    if (repairedAt) data.repairedAt = new Date(repairedAt);
 
     const repair = await prisma.articleRepair.update({
       where: { id: parseInt(param(req, 'id')) },
@@ -588,7 +591,7 @@ export async function updateRepair(req: Request, res: Response): Promise<void> {
     });
     sendSuccess(res, repair);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -597,6 +600,6 @@ export async function deleteRepair(req: Request, res: Response): Promise<void> {
     await prisma.articleRepair.delete({ where: { id: parseInt(param(req, 'id')) } });
     sendSuccess(res, { message: 'Reparatur gelöscht' });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }

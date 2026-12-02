@@ -227,7 +227,7 @@ export function StatisticsPage() {
                   cx="50%"
                   cy="50%"
                   outerRadius={100}
-                  label={({ result, percent }) => `${result} (${percent}%)`}
+                  label={({ result, percent }) => `${result} (${Math.round((percent ?? 0) * 100)}%)`}
                 />
                 <Tooltip
                   formatter={(value, _name, props) => [

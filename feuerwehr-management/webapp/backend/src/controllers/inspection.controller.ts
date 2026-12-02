@@ -84,7 +84,7 @@ export async function getInspections(req: Request, res: Response): Promise<void>
 
     sendPaginated(res, inspections, total, page, limit);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -99,6 +99,7 @@ export async function getDueInspections(req: Request, res: Response): Promise<vo
     const articleWhere: Record<string, unknown> = {
       inspectionInterval: { not: null },
       isDecommissioned: false,
+      decommissionedDate: null,
     };
     if (deviceSubclassId) {
       articleWhere.deviceSubclassId = deviceSubclassId;
@@ -135,7 +136,7 @@ export async function getDueInspections(req: Request, res: Response): Promise<vo
 
     sendSuccess(res, dueArticles);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -157,7 +158,7 @@ export async function getArticleInspections(req: Request, res: Response): Promis
     });
     sendSuccess(res, inspections);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -169,15 +170,19 @@ export async function getInspectors(_req: Request, res: Response): Promise<void>
   try {
     const users = await prisma.user.findMany({
       where: {
-        group: { name: { contains: 'Gerätewart' } },
+        isActive: true,
         memberId: { not: null },
+        OR: [
+          { isAdmin: true },
+          { group: { br3: true } },
+        ],
       },
       include: { member: true },
     });
 
     const inspectors = users
       .map(u => u.member)
-      .filter((m): m is NonNullable<typeof m> => !!m && !m.isInactive)
+      .filter((m): m is NonNullable<typeof m> => !!m && !m.isInactive && !m.deletedAt)
       .map(m => ({
         id: m.id,
         firstName: m.firstName,
@@ -189,7 +194,7 @@ export async function getInspectors(_req: Request, res: Response): Promise<void>
 
     sendSuccess(res, inspectors);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -210,7 +215,7 @@ export async function getInspectionCriteria(req: Request, res: Response): Promis
     });
     sendSuccess(res, criteria);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -226,8 +231,8 @@ export async function createInspection(req: Request, res: Response): Promise<voi
     if (!article) { sendError(res, 'Artikel nicht gefunden', 404); return; }
 
     let computedResult = 'passed';
-    if (criterionResults && criterionResults.length > 0) {
-      if (article.deviceSubclass) {
+    if (Array.isArray(criterionResults)) {
+      if (article.deviceSubclass && article.deviceSubclass.criteria.length > 0) {
         const requiredIds = article.deviceSubclass.criteria.map((c: { id: number }) => c.id);
         const providedIds = criterionResults.map((cr: { criterionId: number }) => cr.criterionId);
         const missing = requiredIds.filter((id: number) => !providedIds.includes(id));
@@ -297,7 +302,7 @@ export async function createInspection(req: Request, res: Response): Promise<voi
 
     sendSuccess(res, inspection, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -314,8 +319,19 @@ export async function updateInspection(req: Request, res: Response): Promise<voi
     if (!existing) { sendError(res, 'Prüfung nicht gefunden', 404); return; }
 
     let nextDueDate = existing.nextDueDate;
-    if (inspectedAt && existing.article.inspectionInterval) {
-      nextDueDate = addMonths(new Date(inspectedAt), existing.article.inspectionInterval);
+    const effectiveInspectedAt = inspectedAt ? new Date(inspectedAt) : existing.inspectedAt;
+    const effectiveTypeId = inspectionTypeId !== undefined ? (inspectionTypeId || null) : existing.inspectionTypeId;
+    if (inspectedAt || inspectionTypeId !== undefined) {
+      let intervalMonths = existing.article.inspectionInterval;
+      if (effectiveTypeId) {
+        const schedule = await prisma.articleInspectionSchedule.findUnique({
+          where: { articleId_inspectionTypeId: { articleId: existing.articleId, inspectionTypeId: effectiveTypeId } },
+        });
+        if (schedule) intervalMonths = schedule.intervalMonths;
+      }
+      if (intervalMonths) {
+        nextDueDate = addMonths(effectiveInspectedAt, intervalMonths);
+      }
     }
 
     let computedResult = existing.result;
@@ -362,7 +378,7 @@ export async function updateInspection(req: Request, res: Response): Promise<voi
 
     sendSuccess(res, inspection);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -423,7 +439,7 @@ export async function getInspectionReport(req: Request, res: Response): Promise<
 
     sendSuccess(res, inspections);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -437,7 +453,7 @@ export async function getInspectionDocuments(req: Request, res: Response): Promi
     });
     sendSuccess(res, docs);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -461,7 +477,8 @@ export async function uploadInspectionDocument(req: Request, res: Response): Pro
     });
     sendSuccess(res, doc, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    discardUpload(req.file);
+    throw err;
   }
 }
 
@@ -471,7 +488,7 @@ export async function downloadInspectionDocument(req: Request, res: Response): P
     if (!doc) { sendError(res, 'Dokument nicht gefunden', 404); return; }
     sendUpload(res, doc.filePath, doc.fileName, doc.mimeType);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -483,6 +500,6 @@ export async function deleteInspectionDocument(req: Request, res: Response): Pro
     await prisma.inspectionDocument.delete({ where: { id: doc.id } });
     sendSuccess(res, { message: 'Dokument gelöscht' });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }

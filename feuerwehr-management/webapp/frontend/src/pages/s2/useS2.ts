@@ -10,6 +10,7 @@ export function useLage(id: number) {
   return useQuery({
     queryKey: ['s2-lage', id],
     queryFn: () => s2Api.getLage(id).then((r) => r.data.data),
+    enabled: Number.isInteger(id) && id > 0,
     refetchInterval: POLL_MS,
   });
 }

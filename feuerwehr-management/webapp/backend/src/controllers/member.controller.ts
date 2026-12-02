@@ -83,7 +83,7 @@ export async function getMembers(req: Request, res: Response): Promise<void> {
 
     sendPaginated(res, members, total, page, limit);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -107,7 +107,7 @@ export async function createMember(req: Request, res: Response): Promise<void> {
 
     sendSuccess(res, member, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -126,7 +126,7 @@ export async function getMember(req: Request, res: Response): Promise<void> {
     if (!member) { sendError(res, 'Mitglied nicht gefunden', 404); return; }
     sendSuccess(res, member);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -188,7 +188,7 @@ export async function updateMember(req: Request, res: Response): Promise<void> {
 
     sendSuccess(res, member);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -201,7 +201,7 @@ export async function deleteMember(req: Request, res: Response): Promise<void> {
     });
     sendSuccess(res, { message: 'Mitglied gelöscht' });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -214,7 +214,7 @@ export async function getMemberHistory(req: Request, res: Response): Promise<voi
     });
     sendSuccess(res, history);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -227,30 +227,29 @@ export async function createMemberFamily(req: Request, res: Response): Promise<v
     });
     sendSuccess(res, family, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function updateMemberFamily(req: Request, res: Response): Promise<void> {
-  try {
-    const id = parseInt(param(req, 'familyId'));
-    const family = await prisma.memberFamily.update({
-      where: { id },
-      data: pickWritable('MemberFamily', req.body, ['memberId']),
-    });
-    sendSuccess(res, family);
-  } catch (err) {
-    sendError(res, (err as Error).message);
-  }
+  const memberId = parseInt(param(req, 'id'));
+  const id = parseInt(param(req, 'familyId'));
+  const existing = await prisma.memberFamily.findFirst({ where: { id, memberId }, select: { id: true } });
+  if (!existing) { sendError(res, 'Angehöriger nicht gefunden', 404); return; }
+  const family = await prisma.memberFamily.update({
+    where: { id },
+    data: pickWritable('MemberFamily', req.body, ['memberId']),
+  });
+  sendSuccess(res, family);
 }
 
 export async function deleteMemberFamily(req: Request, res: Response): Promise<void> {
-  try {
-    await prisma.memberFamily.delete({ where: { id: parseInt(param(req, 'familyId')) } });
-    sendSuccess(res, { message: 'Angehöriger gelöscht' });
-  } catch (err) {
-    sendError(res, (err as Error).message);
-  }
+  const memberId = parseInt(param(req, 'id'));
+  const id = parseInt(param(req, 'familyId'));
+  const existing = await prisma.memberFamily.findFirst({ where: { id, memberId }, select: { id: true } });
+  if (!existing) { sendError(res, 'Angehöriger nicht gefunden', 404); return; }
+  await prisma.memberFamily.delete({ where: { id } });
+  sendSuccess(res, { message: 'Angehöriger gelöscht' });
 }
 
 // Work
@@ -265,7 +264,7 @@ export async function upsertMemberWork(req: Request, res: Response): Promise<voi
     });
     sendSuccess(res, work);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -281,7 +280,7 @@ export async function upsertMemberBank(req: Request, res: Response): Promise<voi
     });
     sendSuccess(res, bank);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -297,7 +296,7 @@ export async function upsertMemberExamination(req: Request, res: Response): Prom
     });
     sendSuccess(res, exam);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -310,7 +309,7 @@ export async function createMemberAvailability(req: Request, res: Response): Pro
     });
     sendSuccess(res, av, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -325,7 +324,7 @@ export async function getMemberCourses(req: Request, res: Response): Promise<voi
     });
     sendSuccess(res, courses);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -357,23 +356,22 @@ export async function createMemberCourse(req: Request, res: Response): Promise<v
     await applyQualificationFromCourse(memberId, course.categoryId, course.status);
     sendSuccess(res, course, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function updateMemberCourse(req: Request, res: Response): Promise<void> {
-  try {
-    const id = parseInt(param(req, 'courseId'));
-    const course = await prisma.course.update({
-      where: { id },
-      data: convertDates(pickWritable('Course', req.body, ['memberId']), COURSE_DATE_FIELDS),
-      include: { category: true },
-    });
-    await applyQualificationFromCourse(course.memberId, course.categoryId, course.status);
-    sendSuccess(res, course);
-  } catch (err) {
-    sendError(res, (err as Error).message);
-  }
+  const memberId = parseInt(param(req, 'id'));
+  const id = parseInt(param(req, 'courseId'));
+  const existing = await prisma.course.findFirst({ where: { id, memberId }, select: { id: true } });
+  if (!existing) { sendError(res, 'Lehrgang nicht gefunden', 404); return; }
+  const course = await prisma.course.update({
+    where: { id },
+    data: convertDates(pickWritable('Course', req.body, ['memberId']), COURSE_DATE_FIELDS),
+    include: { category: true },
+  });
+  await applyQualificationFromCourse(course.memberId, course.categoryId, course.status);
+  sendSuccess(res, course);
 }
 
 // Groups
@@ -382,7 +380,7 @@ export async function getMemberGroups(_req: Request, res: Response): Promise<voi
     const groups = await prisma.memberGroup.findMany({ orderBy: { name: 'asc' } });
     sendSuccess(res, groups);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -391,7 +389,7 @@ export async function createMemberGroup(req: Request, res: Response): Promise<vo
     const group = await prisma.memberGroup.create({ data: pickWritable('MemberGroup', req.body) as any });
     sendSuccess(res, group, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -401,7 +399,7 @@ export async function updateMemberGroup(req: Request, res: Response): Promise<vo
     const group = await prisma.memberGroup.update({ where: { id }, data: pickWritable('MemberGroup', req.body) });
     sendSuccess(res, group);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -415,7 +413,7 @@ export async function getAgtRecords(req: Request, res: Response): Promise<void> 
     });
     sendSuccess(res, records);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -428,18 +426,17 @@ export async function createAgtRecord(req: Request, res: Response): Promise<void
     });
     sendSuccess(res, record, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function deleteAgtRecord(req: Request, res: Response): Promise<void> {
-  try {
-    const id = parseInt(param(req, 'recordId'));
-    await prisma.agtRecord.delete({ where: { id } });
-    sendSuccess(res, { message: 'Eintrag gelöscht' });
-  } catch (err) {
-    sendError(res, (err as Error).message);
-  }
+  const memberId = parseInt(param(req, 'id'));
+  const id = parseInt(param(req, 'recordId'));
+  const existing = await prisma.agtRecord.findFirst({ where: { id, memberId }, select: { id: true } });
+  if (!existing) { sendError(res, 'Eintrag nicht gefunden', 404); return; }
+  await prisma.agtRecord.delete({ where: { id } });
+  sendSuccess(res, { message: 'Eintrag gelöscht' });
 }
 
 // Absences
@@ -451,29 +448,27 @@ export async function createMemberAbsence(req: Request, res: Response): Promise<
     });
     sendSuccess(res, absence, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function updateMemberAbsence(req: Request, res: Response): Promise<void> {
-  try {
-    const id = parseInt(param(req, 'absenceId'));
-    const absence = await prisma.absence.update({
-      where: { id },
-      data: convertDates(pickWritable('Absence', req.body, ['memberId']), ABSENCE_DATE_FIELDS) as any,
-    });
-    sendSuccess(res, absence);
-  } catch (err) {
-    sendError(res, (err as Error).message);
-  }
+  const memberId = parseInt(param(req, 'id'));
+  const id = parseInt(param(req, 'absenceId'));
+  const existing = await prisma.absence.findFirst({ where: { id, memberId }, select: { id: true } });
+  if (!existing) { sendError(res, 'Abwesenheit nicht gefunden', 404); return; }
+  const absence = await prisma.absence.update({
+    where: { id },
+    data: convertDates(pickWritable('Absence', req.body, ['memberId']), ABSENCE_DATE_FIELDS) as any,
+  });
+  sendSuccess(res, absence);
 }
 
 export async function deleteMemberAbsence(req: Request, res: Response): Promise<void> {
-  try {
-    const id = parseInt(param(req, 'absenceId'));
-    await prisma.absence.delete({ where: { id } });
-    sendSuccess(res, { message: 'Abwesenheit gelöscht' });
-  } catch (err) {
-    sendError(res, (err as Error).message);
-  }
+  const memberId = parseInt(param(req, 'id'));
+  const id = parseInt(param(req, 'absenceId'));
+  const existing = await prisma.absence.findFirst({ where: { id, memberId }, select: { id: true } });
+  if (!existing) { sendError(res, 'Abwesenheit nicht gefunden', 404); return; }
+  await prisma.absence.delete({ where: { id } });
+  sendSuccess(res, { message: 'Abwesenheit gelöscht' });
 }

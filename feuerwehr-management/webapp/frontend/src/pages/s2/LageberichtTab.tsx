@@ -47,7 +47,8 @@ export function LageberichtTab({ lage }: { lage: S2LageState }) {
   const addToast = useToastStore((s) => s.addToast);
   const neuester = lage.berichte[lage.berichte.length - 1];
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const berichtId = selectedId ?? neuester?.id ?? null;
+  const validSelectedId = selectedId !== null && lage.berichte.some((b) => b.id === selectedId) ? selectedId : null;
+  const berichtId = validSelectedId ?? neuester?.id ?? null;
 
   const neu = useS2Mutation(lage.id, () => s2Api.createBericht(lage.id).then((r) => setSelectedId(r.data.data.id)));
 
@@ -370,7 +371,7 @@ function BerichtEditor({ id, lage, onDeleted, addToast }: {
             <Feld label="Presse / Medien"><textarea aria-label="Presse" rows={2} className={input} value={d.presse ?? ''} onChange={(e) => setData({ presse: e.target.value })} /></Feld>
             <Feld label="Verpflegung extern: Portionen">
               <input aria-label="Portionen" type="number" min={0} className={input} value={d.verpflegung?.portionen ?? ''}
-                onChange={(e) => setData({ verpflegung: { ...d.verpflegung, portionen: e.target.value === '' ? null : Number(e.target.value) } })} />
+                onChange={(e) => setData({ verpflegung: { ...d.verpflegung, portionen: e.target.value === '' ? null : Math.max(0, Number(e.target.value)) } })} />
             </Feld>
             <Feld label="Verpflegung Zeitpunkt (takt. Zeit)">
               <input aria-label="Verpflegung Zeitpunkt" className={input} value={d.verpflegung?.zeitpunkt ?? ''} placeholder="141800nov26"
@@ -409,7 +410,7 @@ function BerichtEditor({ id, lage, onDeleted, addToast }: {
               </div>
               <div className="flex flex-wrap gap-2">
                 <a className="inline-flex items-center gap-1 rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50"
-                  href={`mailto:${pruefung.mail.an}?subject=${encodeURIComponent(pruefung.mail.betreff)}&body=${encodeURIComponent(pruefung.mail.text)}`}>
+                  href={`mailto:${encodeURIComponent(pruefung.mail.an)}?subject=${encodeURIComponent(pruefung.mail.betreff)}&body=${encodeURIComponent(pruefung.mail.text)}`}>
                   <EnvelopeIcon className="h-4 w-4" /> Im Mailprogramm öffnen
                 </a>
                 {basis.status === 'entwurf'

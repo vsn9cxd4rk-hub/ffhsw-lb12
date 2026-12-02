@@ -29,6 +29,10 @@ fi
 # DB-Verbindung aus DATABASE_URL parsen (mysql://user:pass@host:port/dbname)
 if [[ -n "${DATABASE_URL:-}" ]]; then
   DB_USER=$(echo "$DATABASE_URL" | sed -E 's|mysql://([^:]+):.*|\1|')
+  DB_PASS_RAW=$(echo "$DATABASE_URL" | sed -nE 's|mysql://[^:]+:([^@]+)@.*|\1|p')
+  if [[ -n "${DB_PASS_RAW}" ]]; then
+    DB_PASS=$(printf '%b' "${DB_PASS_RAW//%/\\x}")
+  fi
   DB_HOST=$(echo "$DATABASE_URL" | sed -E 's|.*@([^:]+):.*|\1|')
   DB_PORT=$(echo "$DATABASE_URL" | sed -E 's|.*:([0-9]+)/.*|\1|')
   DB_NAME=$(echo "$DATABASE_URL" | sed -E 's|.*/([^?]+).*|\1|')

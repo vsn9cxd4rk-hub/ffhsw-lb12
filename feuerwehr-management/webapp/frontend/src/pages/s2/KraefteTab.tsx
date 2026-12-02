@@ -39,11 +39,17 @@ export function KraefteTab({ lage }: { lage: S2LageState }) {
   const freieNr = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].find((n) => !lage.abschnitte.some((a) => a.nr === n));
 
   const speichereEa = () => {
-    const { id, nr, name, lage: text, schwerpunkt } = eaEdit!;
+    if (!eaEdit) return;
+    const { id, nr, name, lage: text, schwerpunkt } = eaEdit;
     const data = { nr, name, lage: text, schwerpunkt };
     const done = { onSuccess: () => setEaEdit(null) };
-    if (id) ab.update.mutate({ item: lage.abschnitte.find((a) => a.id === id)!, changes: data }, done);
-    else ab.create.mutate(data, done);
+    if (id) {
+      const current = lage.abschnitte.find((a) => a.id === id);
+      if (!current) { setEaEdit(null); return; }
+      ab.update.mutate({ item: current, changes: data }, done);
+    } else {
+      ab.create.mutate(data, done);
+    }
   };
 
   // Clear the input right away, so the next unit can be typed while the request runs;

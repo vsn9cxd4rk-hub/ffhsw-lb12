@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeftIcon, ChevronLeftIcon, ChevronRightIcon, TrashIcon, PlusIcon } from '@heroicons/react/24/outline';
@@ -664,6 +664,17 @@ function AbsenceFormModal({ isOpen, onClose, memberId, entry, reasons }: {
   });
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    if (isOpen) {
+      setForm({
+        date: entry?.date?.substring(0, 10) || '',
+        reason: entry?.reason !== undefined ? String(entry.reason) : '',
+        notes: entry?.notes || '',
+      });
+      setError('');
+    }
+  }, [isOpen, entry]);
+
   const mutation = useMutation({
     mutationFn: () => {
       const data = { date: form.date, reason: parseInt(form.reason), notes: form.notes || null };
@@ -712,6 +723,17 @@ function FamilyFormModal({ isOpen, onClose, memberId, entry }: { isOpen: boolean
     email: entry?.email || '', street: entry?.street || '', city: entry?.city || '',
   });
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (isOpen) {
+      setForm({
+        name: entry?.name || '', relationship: entry?.relationship || '',
+        phone: entry?.phone || '', phone2: entry?.phone2 || '',
+        email: entry?.email || '', street: entry?.street || '', city: entry?.city || '',
+      });
+      setError('');
+    }
+  }, [isOpen, entry]);
 
   const mutation = useMutation({
     mutationFn: () => entry

@@ -26,7 +26,7 @@ export async function getSettings(_req: Request, res: Response): Promise<void> {
     const map = Object.fromEntries(settings.map(s => [s.key, s.value]));
     sendSuccess(res, map);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -54,7 +54,7 @@ export async function updateSettings(req: Request, res: Response): Promise<void>
     );
     sendSuccess(res, { message: 'Einstellungen gespeichert' });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -64,7 +64,7 @@ export async function getRanks(_req: Request, res: Response): Promise<void> {
     const ranks = await prisma.rank.findMany({ orderBy: { sortOrder: 'asc' } });
     sendSuccess(res, ranks);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -73,7 +73,7 @@ export async function createRank(req: Request, res: Response): Promise<void> {
     const rank = await prisma.rank.create({ data: pickWritable('Rank', req.body) as any });
     sendSuccess(res, rank, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -82,7 +82,7 @@ export async function updateRank(req: Request, res: Response): Promise<void> {
     const rank = await prisma.rank.update({ where: { id: parseInt(param(req, 'id')) }, data: pickWritable('Rank', req.body) });
     sendSuccess(res, rank);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -91,7 +91,7 @@ export async function deleteRank(req: Request, res: Response): Promise<void> {
     await prisma.rank.delete({ where: { id: parseInt(param(req, 'id')) } });
     sendSuccess(res, { message: 'Dienstgrad gelöscht' });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -101,7 +101,7 @@ export async function getAbsenceReasons(_req: Request, res: Response): Promise<v
     const reasons = await prisma.absenceReason.findMany({ orderBy: { id: 'asc' } });
     sendSuccess(res, reasons);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -111,7 +111,7 @@ export async function getYears(_req: Request, res: Response): Promise<void> {
     const years = await prisma.year.findMany({ orderBy: { year: 'desc' } });
     sendSuccess(res, years);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -120,20 +120,22 @@ export async function createYear(req: Request, res: Response): Promise<void> {
     const y = await prisma.year.create({ data: pickWritable('Year', req.body) as any });
     sendSuccess(res, y, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function updateYear(req: Request, res: Response): Promise<void> {
   try {
     const id = parseInt(param(req, 'id'));
-    if (req.body.isActive) {
-      await prisma.year.updateMany({ where: { id: { not: id } }, data: { isActive: false } });
-    }
-    const y = await prisma.year.update({ where: { id }, data: pickWritable('Year', req.body) });
+    const y = await prisma.$transaction(async (tx) => {
+      if (req.body.isActive) {
+        await tx.year.updateMany({ where: { id: { not: id } }, data: { isActive: false } });
+      }
+      return tx.year.update({ where: { id }, data: pickWritable('Year', req.body) });
+    });
     sendSuccess(res, y);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -143,7 +145,7 @@ export async function getTemplates(_req: Request, res: Response): Promise<void> 
     const templates = await prisma.template.findMany({ orderBy: { name: 'asc' } });
     sendSuccess(res, templates);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -169,7 +171,8 @@ export async function uploadTemplate(req: Request, res: Response): Promise<void>
 
     sendSuccess(res, template, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    discardUpload(req.file);
+    throw err;
   }
 }
 
@@ -198,7 +201,8 @@ export async function updateTemplate(req: Request, res: Response): Promise<void>
 
     sendSuccess(res, template);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    discardUpload(req.file);
+    throw err;
   }
 }
 
@@ -208,7 +212,7 @@ export async function downloadTemplate(req: Request, res: Response): Promise<voi
     if (!template) { sendError(res, 'Template nicht gefunden', 404); return; }
     sendUpload(res, template.filePath, template.name + path.extname(template.filePath), template.mimeType);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -220,7 +224,7 @@ export async function deleteTemplate(req: Request, res: Response): Promise<void>
     await prisma.template.delete({ where: { id: template.id } });
     sendSuccess(res, { message: 'Template gelöscht' });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -232,7 +236,7 @@ export async function getTemplateHistory(req: Request, res: Response): Promise<v
     });
     sendSuccess(res, history);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -252,7 +256,7 @@ export async function getDeviceClasses(_req: Request, res: Response): Promise<vo
     });
     sendSuccess(res, classes);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -261,7 +265,7 @@ export async function createDeviceClass(req: Request, res: Response): Promise<vo
     const dc = await prisma.deviceClass.create({ data: { name: req.body.name, sortOrder: req.body.sortOrder || 0 } });
     sendSuccess(res, dc, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -270,16 +274,30 @@ export async function updateDeviceClass(req: Request, res: Response): Promise<vo
     const dc = await prisma.deviceClass.update({ where: { id: parseInt(param(req, 'id')) }, data: pickWritable('DeviceClass', req.body) });
     sendSuccess(res, dc);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function deleteDeviceClass(req: Request, res: Response): Promise<void> {
   try {
-    await prisma.deviceClass.delete({ where: { id: parseInt(param(req, 'id')) } });
+    const id = parseInt(param(req, 'id'));
+    await prisma.$transaction(async (tx) => {
+      const subclasses = await tx.deviceSubclass.findMany({ where: { deviceClassId: id }, select: { id: true } });
+      const subclassIds = subclasses.map(s => s.id);
+      if (subclassIds.length > 0) {
+        const criteria = await tx.inspectionCriterion.findMany({ where: { deviceSubclassId: { in: subclassIds } }, select: { id: true } });
+        const criterionIds = criteria.map(c => c.id);
+        if (criterionIds.length > 0) {
+          await tx.inspectionCriterionResult.deleteMany({ where: { criterionId: { in: criterionIds } } });
+          await tx.inspectionCriterion.deleteMany({ where: { id: { in: criterionIds } } });
+        }
+        await tx.deviceSubclass.deleteMany({ where: { id: { in: subclassIds } } });
+      }
+      await tx.deviceClass.delete({ where: { id } });
+    });
     sendSuccess(res, { message: 'Geräteklasse gelöscht' });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -291,7 +309,7 @@ export async function createSubclass(req: Request, res: Response): Promise<void>
     });
     sendSuccess(res, sc, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -300,7 +318,7 @@ export async function updateSubclass(req: Request, res: Response): Promise<void>
     const sc = await prisma.deviceSubclass.update({ where: { id: parseInt(param(req, 'id')) }, data: pickWritable('DeviceSubclass', req.body) });
     sendSuccess(res, sc);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -318,7 +336,7 @@ export async function deleteSubclass(req: Request, res: Response): Promise<void>
     });
     sendSuccess(res, { message: 'Unterklasse gelöscht' });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -330,7 +348,7 @@ export async function createCriterion(req: Request, res: Response): Promise<void
     });
     sendSuccess(res, criterion, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -339,7 +357,7 @@ export async function updateCriterion(req: Request, res: Response): Promise<void
     const criterion = await prisma.inspectionCriterion.update({ where: { id: parseInt(param(req, 'id')) }, data: pickWritable('InspectionCriterion', req.body) });
     sendSuccess(res, criterion);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -352,7 +370,7 @@ export async function deleteCriterion(req: Request, res: Response): Promise<void
     });
     sendSuccess(res, { message: 'Prüfkriterium gelöscht' });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -362,7 +380,7 @@ export async function getInspectionTypes(_req: Request, res: Response): Promise<
     const types = await prisma.inspectionType.findMany({ orderBy: { name: 'asc' } });
     sendSuccess(res, types);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -371,7 +389,7 @@ export async function createInspectionType(req: Request, res: Response): Promise
     const t = await prisma.inspectionType.create({ data: { name: req.body.name, description: req.body.description || null } });
     sendSuccess(res, t, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -380,7 +398,7 @@ export async function updateInspectionType(req: Request, res: Response): Promise
     const t = await prisma.inspectionType.update({ where: { id: parseInt(param(req, 'id')) }, data: pickWritable('InspectionType', req.body) });
     sendSuccess(res, t);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -389,7 +407,7 @@ export async function deleteInspectionType(req: Request, res: Response): Promise
     await prisma.inspectionType.delete({ where: { id: parseInt(param(req, 'id')) } });
     sendSuccess(res, { message: 'Prüfungsart gelöscht' });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -533,7 +551,7 @@ export async function importArticles(req: Request, res: Response): Promise<void>
 
     sendSuccess(res, { imported, skipped, errors, total: rows.length });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -633,7 +651,7 @@ export async function importInspections(req: Request, res: Response): Promise<vo
 
     sendSuccess(res, { imported, errors, total: rows.length });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -738,6 +756,6 @@ export async function importMembers(req: Request, res: Response): Promise<void> 
 
     sendSuccess(res, { imported, skipped, errors, total: rows.length });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }

@@ -36,15 +36,16 @@ export function CriteriaInspectionModal({ isOpen, onClose, articles, preselected
   const [error, setError] = useState('');
   const [showDefectModal, setShowDefectModal] = useState(false);
 
-  const { data: inspectionTypesRes } = useQuery({
+  const { data: inspectionTypes = [] } = useQuery({
     queryKey: ['inspection-types'],
-    queryFn: () => settingsApi.getInspectionTypes(),
+    queryFn: () => settingsApi.getInspectionTypes().then((r) => r.data.data),
+    enabled: isOpen,
   });
-  const inspectionTypes: InspectionType[] = inspectionTypesRes?.data?.data || [];
 
   const { data: inspectorsRes } = useQuery({
     queryKey: ['inspectors'],
     queryFn: () => inspectionsApi.getInspectors(),
+    enabled: isOpen,
   });
   const inspectors = inspectorsRes?.data?.data || [];
 
@@ -138,7 +139,11 @@ export function CriteriaInspectionModal({ isOpen, onClose, articles, preselected
       }
       queryClient.invalidateQueries({ queryKey: ['inspections'] });
       queryClient.invalidateQueries({ queryKey: ['inspections-history'] });
+      queryClient.invalidateQueries({ queryKey: ['article-inspections'] });
       queryClient.invalidateQueries({ queryKey: ['due-inspections'] });
+      queryClient.invalidateQueries({ queryKey: ['inspection-report'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
       // Bestandsliste shows the last inspection per article
       queryClient.invalidateQueries({ queryKey: ['articles'] });
       onClose();

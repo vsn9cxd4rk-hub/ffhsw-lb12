@@ -20,6 +20,41 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.5.1',
+    previousVersion: '1.5.0',
+    date: '2026-12-02',
+    summary: 'Fehlerbehebungen in vielen Bereichen, vor allem Bestand, Prüfbuch, Mitglieder und S2 Lage.',
+    sections: [
+      {
+        title: 'Behoben',
+        items: [
+          'Keine weiße Seite mehr beim Wechsel zwischen Bestand und den Einstellungen für Lager und Prüfarten; bei unerwarteten Fehlern erscheint eine Fehlerseite.',
+          'Mängel und Reparaturen an Fahrzeugen oder „Sonstigem“ behalten beim Bearbeiten ihre Zuordnung.',
+          'Artikel: PDF hochladen funktioniert wieder.',
+          'Abwesenheiten, Familienangehörige und Fahrtenbuch öffnen beim Bearbeiten mit den richtigen Werten.',
+          'Eigene CSV-Exporte lassen sich wieder importieren.',
+          'Prüfbuch: Pflichtkriterien lassen sich nicht mehr umgehen, ausgemusterte Artikel sind nicht mehr fällig, Prüfpläne je Prüfart werden beim Ändern berücksichtigt.',
+          'Abgeschlossene Lehrgänge auf der Ausbildungsseite setzen die Qualifikation am Mitglied.',
+          'Beim Löschen von Terminen, Einsätzen, Artikeln und Lehrgängen werden die zugehörigen Dateien entfernt.',
+          'Freitext mit „$“ beschädigt keine Berichte und Lagekarten mehr.',
+          'S2: Abstürze bei von Kollegen gelöschten Abschnitten oder Berichten behoben, EA 1 und EA 10 im Mailtext nicht mehr verwechselt.',
+          'Statistik, Einsatz-Stichworte, QR-Etiketten, Urkunden-Download und Bestands-PDF korrigiert.',
+        ],
+      },
+      {
+        title: 'Sicherheit',
+        items: [
+          'Dashboard zeigt Einsätze, Fahrzeuge und Geräte nur mit der passenden Berechtigung.',
+          'Fehlermeldungen des Servers verraten keine internen Details mehr; ungültige Eingaben werden abgelehnt.',
+        ],
+      },
+    ],
+    adminNotes: [
+      'Keine Datenbankmigration nötig; Update mit update.sh wie gewohnt.',
+      'backup.sh und restore.sh lesen das Datenbank-Passwort jetzt aus DATABASE_URL.',
+    ],
+  },
+  {
     version: '1.5.0',
     previousVersion: '1.4.1',
     date: '2026-12-01',

@@ -153,6 +153,9 @@ function OperationDetailsTab({ op, onSave, saving }: { op: Operation; onSave: (d
           <label className="block text-sm font-medium text-gray-700 mb-1">Einsatzstichwort</label>
           <select value={form.keyword} onChange={(e) => u('keyword', e.target.value)} className="w-full rounded-md border-gray-300 shadow-xs focus:border-primary-500 focus:ring-primary-500 sm:text-sm">
             <option value="">-- Stichwort auswählen --</option>
+            {form.keyword && !EINSATZSTICHWORTE.includes(form.keyword) && (
+              <option value={form.keyword}>{form.keyword}</option>
+            )}
             {EINSATZSTICHWORTE.map(s => <option key={s} value={s}>{s}</option>)}
           </select>
         </div>

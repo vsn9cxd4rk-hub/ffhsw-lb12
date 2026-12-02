@@ -353,19 +353,19 @@ export function erzeugeLagekarte(lage: LageKarte, opts: { nurFolie1?: boolean; v
     slide = slide.replace(new RegExp(`<p:sp>(?:(?!<p:sp>)[\\s\\S])*?<p:ph type="pic"[^>]*idx="${idx}"[\\s\\S]*?</p:sp>`), '');
   }
 
-  slide = slide.replace('</p:spTree>', `${b.shapes.join('')}</p:spTree>`);
+  slide = slide.replace('</p:spTree>', () => `${b.shapes.join('')}</p:spTree>`);
   if (!/xmlns:r=/.test(slide.slice(0, 500))) {
     slide = slide.replace('<p:sld ', '<p:sld xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ');
   }
   zip.file('ppt/slides/slide1.xml', slide);
   if (b.rels.length > 0) {
     const rels = zip.file('ppt/slides/_rels/slide1.xml.rels')!.asText();
-    zip.file('ppt/slides/_rels/slide1.xml.rels', rels.replace('</Relationships>', `${b.rels.join('')}</Relationships>`));
+    zip.file('ppt/slides/_rels/slide1.xml.rels', rels.replace('</Relationships>', () => `${b.rels.join('')}</Relationships>`));
   }
 
   let ct = zip.file('[Content_Types].xml')!.asText()
     .replace('presentationml.template.main+xml', 'presentationml.presentation.main+xml');
-  if (!/Extension="png"/i.test(ct)) ct = ct.replace('<Types ', '<Types ').replace(/(<Types[^>]*>)/, '$1<Default Extension="png" ContentType="image/png"/>');
+  if (!/Extension="png"/i.test(ct)) ct = ct.replace(/(<Types[^>]*>)/, '$1<Default Extension="png" ContentType="image/png"/>');
   if (opts.nurFolie1) {
     // Folie 2 ist die Zeichenpalette der Vorlage: für das PDF an den RV nur Folie 1
     const pres = zip.file('ppt/presentation.xml')!.asText();

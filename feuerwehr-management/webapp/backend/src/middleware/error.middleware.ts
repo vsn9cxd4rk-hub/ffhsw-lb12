@@ -16,6 +16,10 @@ export function errorHandler(
       res.status(409).json({ success: false, error: 'Datensatz existiert bereits (eindeutige Einschränkung verletzt)' });
       return;
     }
+    if (err.code === 'P2003') {
+      res.status(409).json({ success: false, error: 'Datensatz wird noch an anderer Stelle verwendet oder verweist auf einen unbekannten Eintrag' });
+      return;
+    }
     if (err.code === 'P2025') {
       res.status(404).json({ success: false, error: 'Datensatz nicht gefunden' });
       return;

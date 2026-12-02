@@ -6,15 +6,20 @@ import PizZip from 'pizzip';
 import ExcelJS from 'exceljs';
 import Docxtemplater from 'docxtemplater';
 import { prisma } from '../config/database';
+import { pathToFileURL } from 'url';
 import { logger } from '../utils/logger';
 import { categoryUploadDir, recordUploadDir, resolveUploadPath, toStoredPath } from '../utils/files';
 
-const tempDir = categoryUploadDir('temp');
+function getTempDir(): string {
+  const dir = categoryUploadDir('temp');
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+  return dir;
+}
 
 function ensureTempDir() {
-  if (!fs.existsSync(tempDir)) {
-    fs.mkdirSync(tempDir, { recursive: true });
-  }
+  getTempDir();
 }
 
 const execFileAsync = promisify(execFile);
@@ -68,13 +73,20 @@ export async function convertToPdf(inputPath: string): Promise<string> {
     }
 
     const outDir = path.dirname(inputPath);
+    const profileDir = path.join(outDir, `.lo-profile-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`);
     try {
-      await execFileAsync(libre, ['--headless', '--convert-to', 'pdf', '--outdir', outDir, inputPath], {
-        timeout: 60_000,
-        windowsHide: true,
-      });
+      await execFileAsync(
+        libre,
+        [`-env:UserInstallation=${pathToFileURL(profileDir).href}`, '--headless', '--convert-to', 'pdf', '--outdir', outDir, inputPath],
+        {
+          timeout: 60_000,
+          windowsHide: true,
+        },
+      );
     } catch (err) {
       throw new Error(`PDF-Konvertierung fehlgeschlagen: ${(err as Error).message}`);
+    } finally {
+      fs.rmSync(profileDir, { recursive: true, force: true });
     }
 
     const pdfPath = inputPath.replace(/\.[^.]+$/, '.pdf');
@@ -148,7 +160,7 @@ function fillContentControls(xml: string, data: Record<string, string>, _placeho
       return '<w:t></w:t>';
     });
 
-    xml = xml.replace(match[0], match[1] + sdtContentNew + match[3]);
+    xml = xml.replace(match[0], () => match[1] + sdtContentNew + match[3]);
   }
 
   return xml;
@@ -407,7 +419,7 @@ export async function generateOperationReport(operationId: number): Promise<{ fi
   // For dropdowns we replace the entire sdtContent with a simple run
   const authorRole = op.authorRole || AUTHOR_ROLE_COMMANDER;
   const rolePattern = /(<w:id\s+w:val="1404645901"[\s\S]*?<w:sdtContent>)([\s\S]*?)(<\/w:sdtContent>)/s;
-  xmlContent = xmlContent.replace(rolePattern, `$1<w:r><w:t>${escapeXml(authorRole)}</w:t></w:r>$3`);
+  xmlContent = xmlContent.replace(rolePattern, (_m, g1, _g2, g3) => `${g1}<w:r><w:t>${escapeXml(authorRole)}</w:t></w:r>${g3}`);
 
   // Replace the embedded OLE Excel object with a proper Word table containing vehicle times
   xmlContent = replaceOleWithVehicleTable(xmlContent, op.times);
@@ -454,7 +466,7 @@ export async function generateOperationReport(operationId: number): Promise<{ fi
   // Generate with DEFLATE compression
   const buf = zip.generate({ type: 'nodebuffer', compression: 'DEFLATE' });
   const timestamp = Date.now();
-  const docxPath = path.join(tempDir, `einsatzbericht_${operationId}_${timestamp}.docx`);
+  const docxPath = path.join(getTempDir(), `einsatzbericht_${operationId}_${timestamp}.docx`);
   fs.writeFileSync(docxPath, buf);
 
   let finalPath: string;
@@ -586,7 +598,7 @@ export async function generatePersonnelSheet(operationId: number, vehicleFilter?
     });
 
     const timestamp = Date.now();
-    const xlsxPath = path.join(tempDir, `kraeftenachweis_${operationId}_${timestamp}_${sheetIndex + 1}.xlsx`);
+    const xlsxPath = path.join(getTempDir(), `kraeftenachweis_${operationId}_${timestamp}_${sheetIndex + 1}.xlsx`);
     await workbook.xlsx.writeFile(xlsxPath);
 
     let finalPath: string;
@@ -709,7 +721,7 @@ async function saveGeneratedEventDocument(
   const timestamp = Date.now();
   // The temp file is handed to LibreOffice: build its name from IDs only, never from the
   // (user-editable) event name that goes into baseFileName.
-  const docxPath = path.join(tempDir, `event_${eventId}_${timestamp}.docx`);
+  const docxPath = path.join(getTempDir(), `event_${eventId}_${timestamp}.docx`);
   fs.writeFileSync(docxPath, buf);
 
   let finalPath: string;

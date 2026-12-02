@@ -93,7 +93,12 @@ export function speichereDownload(res: AxiosResponse<Blob>, fallbackName: string
   const cd = String(res.headers['content-disposition'] ?? '');
   const utf = /filename\*=UTF-8''([^;]+)/.exec(cd);
   const plain = /filename="([^"]+)"/.exec(cd);
-  const name = utf ? decodeURIComponent(utf[1]) : plain ? plain[1] : fallbackName;
+  let name = fallbackName;
+  if (utf) {
+    try { name = decodeURIComponent(utf[1]); } catch { name = fallbackName; }
+  } else if (plain) {
+    name = plain[1];
+  }
   const url = URL.createObjectURL(res.data);
   const a = document.createElement('a');
   a.href = url;

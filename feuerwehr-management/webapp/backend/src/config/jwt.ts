@@ -43,7 +43,7 @@ export function signAccessToken(payload: JwtPayload): string {
 }
 
 export function verifyAccessToken(token: string, options: { ignoreExpiration?: boolean } = {}): JwtPayload {
-  return jwt.verify(token, accessSecret(), options) as JwtPayload;
+  return jwt.verify(token, accessSecret(), { ...options, algorithms: ['HS256'] }) as JwtPayload;
 }
 
 // Refresh tokens are opaque random values stored (hashed) in the DB, not JWTs.

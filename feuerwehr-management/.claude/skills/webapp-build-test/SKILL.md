@@ -99,8 +99,8 @@ Die Task-IDs der beiden Hintergrund-Prozesse merken, sie werden für Schritt 6 g
 cd webapp/backend && npm test
 ```
 
-- vitest gegen die lokale Datenbank, die Server müssen dafür nicht laufen. Stand 1.5.0:
-  191 Tests.
+- vitest gegen die lokale Datenbank, die Server müssen dafür nicht laufen. Stand 1.5.1:
+  259 Tests (Frontend-Unit-Tests ohne Server: `npm run test:unit`, 23 Tests).
 - Die Berichtstests starten LibreOffice. Der Kaltstart kann lange dauern, deshalb haben diese
   Dateien 60 s Timeout. Ein einzelner Timeout dort: die Datei einmal allein wiederholen
   (`npx vitest run tests/<datei>`), bevor man von einem Fehler spricht.
@@ -117,7 +117,7 @@ cd webapp/frontend && node --env-file=../backend/.env node_modules/@playwright/t
 ```
 
 - Den Aufruf im Hintergrund starten (mehrere Minuten, `workers: 1`) und auf die
-  Benachrichtigung warten. Stand 1.5.0: 79 Tests.
+  Benachrichtigung warten. Stand 1.5.1: 80 Tests.
 - Einzelne Datei: `… test tests/s2.spec.ts`. Nur die zuletzt fehlgeschlagenen: `… test --last-failed`.
 - Die Tests legen Daten mit festen Mustern an (`PW-…`, `Test-…`, `PW-Lage <zeitstempel>`).
   Ein `globalTeardown` entfernt sie. Nach einem Abbruch:

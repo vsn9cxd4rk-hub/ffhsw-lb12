@@ -5,7 +5,11 @@ export function convertDates(data: Record<string, unknown>, fields: string[]): R
   const result = { ...data };
   for (const field of fields) {
     if (result[field] && typeof result[field] === 'string' && !(result[field] as string).includes('T')) {
-      result[field] = new Date(result[field] as string).toISOString();
+      const parsed = new Date(result[field] as string);
+      if (Number.isNaN(parsed.getTime())) {
+        throw Object.assign(new Error(`Ungültiges Datum im Feld "${field}"`), { statusCode: 400 });
+      }
+      result[field] = parsed.toISOString();
     }
   }
   return result;

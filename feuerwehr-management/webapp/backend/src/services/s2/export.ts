@@ -132,7 +132,10 @@ export function mail(lage: LageRow, bericht: BerichtRow, abschnitte: AbschnittRo
   const kurz = (b.kurzfassung ?? '').split('\n').map((z) => z.trim()).filter(Boolean);
   const allgemein = kurz.find((z) => /^allgemein:/i.test(z))?.replace(/^allgemein:\s*/i, '') ?? kurz[0] ?? '';
   const sp = abschnitte.find((a) => a.schwerpunkt);
-  const spZeile = sp ? kurz.find((z) => z.toLowerCase().startsWith(`ea ${sp.name}`.toLowerCase()) || z.toLowerCase().startsWith(`ea ${sp.nr}`)) : undefined;
+  const spNrRe = sp ? new RegExp(`^ea\\s*${sp.nr}\\b`, 'i') : null;
+  const spZeile = sp
+    ? kurz.find((z) => z.toLowerCase().startsWith(`ea ${sp.name}`.toLowerCase()) || Boolean(spNrRe?.test(z)))
+    : undefined;
   const lageKurz = [allgemein, spZeile].filter(Boolean).join(' ') || '–';
   const sl = b.beurteilung?.schadenslage;
   const probleme = (b.probleme ?? '').split('\n').map((z) => z.replace(/^\s*(\d+[.)]|[-*•])\s*/, '').trim()).filter(Boolean);

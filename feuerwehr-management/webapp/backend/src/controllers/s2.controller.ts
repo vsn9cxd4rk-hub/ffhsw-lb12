@@ -402,13 +402,25 @@ export async function updateBericht(req: Request, res: Response): Promise<void> 
 
 /** Only the latest draft can be deleted, so the numbering stays without gaps. */
 export async function deleteBericht(req: Request, res: Response): Promise<void> {
-  const bericht = await prisma.s2Bericht.findUnique({ where: { id: idParam(req) } });
-  if (!bericht) throw httpError(404, 'Lagebericht nicht gefunden');
-  const neuester = await prisma.s2Bericht.findFirst({ where: { lageId: bericht.lageId }, orderBy: { lfdNr: 'desc' } });
-  if (neuester?.id !== bericht.id || bericht.status !== 'entwurf') {
-    throw httpError(400, 'Nur der neueste Lagebericht im Entwurf kann gelöscht werden');
-  }
-  await prisma.s2Bericht.delete({ where: { id: bericht.id } });
+  const id = idParam(req);
+  const version = deleteVersion(req);
+  const existing = await prisma.s2Bericht.findUnique({ where: { id } });
+  if (!existing) throw httpError(404, 'Lagebericht nicht gefunden');
+
+  const outcome = await prisma.$transaction(async (tx) => {
+    await sperreLage(tx, existing.lageId);
+    const bericht = await tx.s2Bericht.findUnique({ where: { id } });
+    if (!bericht) throw httpError(404, 'Lagebericht nicht gefunden');
+    const neuester = await tx.s2Bericht.findFirst({ where: { lageId: bericht.lageId }, orderBy: { lfdNr: 'desc' } });
+    if (neuester?.id !== bericht.id || bericht.status !== 'entwurf') {
+      throw httpError(400, 'Nur der neueste Lagebericht im Entwurf kann gelöscht werden');
+    }
+    const r = await tx.s2Bericht.deleteMany({ where: { id: bericht.id, ...(version !== undefined && { version }) } });
+    if (r.count === 0) return { conflictWith: bericht };
+    return { conflictWith: null };
+  });
+
+  if (outcome.conflictWith) return conflict(res, `Lagebericht Nr. ${outcome.conflictWith.lfdNr}`, outcome.conflictWith);
   sendSuccess(res, { message: 'Lagebericht gelöscht' });
 }
 
