@@ -1,6 +1,6 @@
 ---
 name: "manjaro-release-update"
-description: "Bestehende Installation des Feuerwehr Management Systems unter Manjaro/Linux (/var/www/feuerwehrmanagement) automatisiert mit einem Release-Paket (feuerwehr-management-system_vX.Y.Z.tar.gz) aktualisieren: Vorprüfung, update.sh aus dem Paket, Migrationen, Nachprüfung, Rollback-Hinweise. Lokal auf dem Server oder per SSH."
+description: "Bestehende Installation des Feuerwehr Management Systems unter Manjaro/Linux (/var/www/feuerwehrmanagement) automatisiert mit einem Release-Paket (feuerwehr-management-system_vX.Y.Z.tar.gz) aktualisieren: Vorprüfung, update.sh aus dem Paket, Migrationen, Nachprüfung, Rollback-Hinweise. Direkt auf dem Server (Claude Code dort, ohne Repo) oder vom Entwicklungsrechner per SSH."
 ---
 
 # Release-Paket auf Manjaro einspielen
@@ -31,18 +31,55 @@ Die letzte Ausgabezeile beginnt immer mit `RESULT:`:
 | `UPDATE_FAILED` | `update.sh` abgebrochen (Exit 3), System teilweise aktualisiert |
 | `VERIFY_FAILED` | Update gelaufen, Nachprüfung schlägt fehl (Exit 4) |
 
+## Wo der Skill liegt, wo er läuft
+
+- **Skill-Ordner** (`<skill-ordner>` unten): der Ordner dieser `SKILL.md`. Claude Code nennt ihn
+  beim Laden des Skills als „Base directory“. Der Skill kommt entweder aus dem Repo
+  (`feuerwehr-management/.claude/skills/manjaro-release-update`) oder aus dem Claude-Konto
+  (claude.ai → Einstellungen → Skills; dann auf jedem Rechner mit diesem Konto verfügbar, auch
+  ohne Repo). Liegt `apply-release.sh` nicht im Skill-Ordner, den Nutzer bitten, den Skill
+  vollständig (mit Skript) neu hochzuladen; das Skript nicht nachbauen.
+- **Betriebsart** feststellen:
+  - **Auf dem Server:** `uname -s` ist `Linux` und `/var/www/feuerwehrmanagement` existiert.
+    Claude Code läuft dort unter dem normalen Benutzer (z.B. `lb12admin`), nicht als root.
+  - **Per SSH** vom Entwicklungsrechner: sonst. Den SSH-Host erfragen, z.B.
+    `lb12admin@feuerwehr-server`.
+- **Arbeitsordner** ist in beiden Fällen `~/fwm-release` auf dem Server: Dort liegen Paket und
+  `apply-release.sh`, damit die Befehle für `sudo` kurz und immer gleich sind.
+
+## sudo
+
+`apply-release.sh` braucht root. Claude kann kein sudo-Passwort eingeben.
+
+1. Prüfen, ob sudo ohne Passwort geht: `sudo -n true 2>/dev/null && echo sudo-ok`
+   (per SSH: `ssh <host> 'sudo -n true 2>/dev/null && echo sudo-ok'`).
+2. **Geht es:** Claude führt die Befehle selbst aus (das Update nur nach OK, siehe Schritt 5).
+3. **Geht es nicht:** Claude nennt dem Nutzer den **vollständigen Befehl** und bittet, ihn mit
+   vorangestelltem `!` einzugeben, z.B.
+   `! sudo bash ~/fwm-release/apply-release.sh ~/fwm-release/<paket>.tar.gz --check`.
+   Die Ausgabe landet im Gespräch, Claude wertet sie aus.
+   - Klappt die Passwortabfrage über `!` nicht, den Befehl in einem zweiten Terminal ausführen
+     lassen, mit `2>&1 | tee ~/fwm-release/<check|update>.log` am Ende; danach liest Claude
+     die Log-Datei.
+4. Keine sudoers-Regeln anlegen oder ändern, um das Passwort zu umgehen.
+
 ## Ablauf
 
 ### 1. Eingaben klären
 
-- **Paket:** Pfad zum `.tar.gz`. Liegt es im Repo, ist es meist
-  `feuerwehr-management/releases/feuerwehr-management-system_v<version>.tar.gz`. Fehlt es,
-  fragen. Pakete nie selbst neu bauen, ohne dass der Nutzer es will.
-- **Ziel:** Läuft Claude Code auf dem Server selbst (`uname -a` zeigt Linux, und
-  `/var/www/feuerwehrmanagement` existiert), dann lokal. Sonst einen SSH-Host erfragen, z.B.
-  `lb12admin@feuerwehr-server`.
 - **System:** Produktiv- oder Backup-System? Empfehlung: erst das Backup-System, dort im
   Browser prüfen, dann das Produktivsystem.
+- **Paket:** Pfad zum `.tar.gz`. Pakete nie selbst neu bauen, ohne dass der Nutzer es will.
+  - Im Repo: meist `feuerwehr-management/releases/feuerwehr-management-system_v<version>.tar.gz`.
+  - Auf dem Server suchen (ohne sudo):
+    ```bash
+    find ~ /tmp /media /run/media -maxdepth 4 -name 'feuerwehr-management-system_v*.tar.gz' -printf '%TY-%Tm-%Td %p\n' 2>/dev/null | sort
+    ```
+    Mehrere Treffer: die höchste Version vorschlagen und bestätigen lassen.
+  - Nichts gefunden: Der Nutzer kopiert das Paket auf den Server, z.B. vom Entwicklungsrechner
+    `scp feuerwehr-management/releases/<paket>.tar.gz <host>:fwm-release/` oder per USB-Stick.
+- **Installierte Version** (ohne sudo):
+  `grep -m1 '"version"' /var/www/feuerwehrmanagement/backend/package.json`
 
 ### 2. Paket lesen, bevor etwas auf den Server geht
 
@@ -63,28 +100,30 @@ Dem Nutzer knapp zusammenfassen:
 Manuelle Schritte am Server nur mit ausdrücklicher Zustimmung ausführen. Die `.env` nie
 ausgeben: höchstens Längen prüfen oder `grep -c` verwenden.
 
-### 3. Übertragen (nur bei SSH)
+### 3. Arbeitsordner vorbereiten
 
 ```bash
+# auf dem Server
+mkdir -p ~/fwm-release
+cp <skill-ordner>/apply-release.sh ~/fwm-release/
+cp -n <paket> ~/fwm-release/        # entfällt, wenn es schon dort liegt
+# per SSH vom Entwicklungsrechner
 ssh <host> 'mkdir -p ~/fwm-release'
-scp "$PKG" <skill-ordner>/apply-release.sh <host>:fwm-release/
+scp <paket> <skill-ordner>/apply-release.sh <host>:fwm-release/
 ```
 
-`<skill-ordner>` ist `feuerwehr-management/.claude/skills/manjaro-release-update`. Läuft Claude
-lokal auf dem Server, die Dateien direkt verwenden.
+Das Skript immer frisch aus dem Skill-Ordner kopieren, damit keine alte Fassung läuft.
 
 ### 4. Vorprüfung (ändert nichts)
 
 ```bash
-# lokal auf dem Server
-sudo bash <skill-ordner>/apply-release.sh <paket> --check
+# auf dem Server
+sudo bash ~/fwm-release/apply-release.sh ~/fwm-release/<paket>.tar.gz --check
 # per SSH
 ssh -t <host> 'sudo bash ~/fwm-release/apply-release.sh ~/fwm-release/<paket>.tar.gz --check'
 ```
 
-Fragt `sudo` nach einem Passwort, kann Claude es nicht eingeben. Dann den Nutzer bitten, den
-Befehl selbst mit vorangestelltem `!` auszuführen (z.B. `! ssh -t <host> 'sudo …'`), und die
-Ausgabe lesen.
+Ohne sudo-Rechte für Claude (Abschnitt „sudo“) gibt der Nutzer den Befehl mit `!` ein.
 
 - Bei `PRECHECK_FAILED` die `[FEHLER]`-Zeilen erklären und die Abhilfe nennen, die das Skript
   angibt (z.B. `sudo pacman -Syu nodejs npm`). Systempakete nur nach Rückfrage installieren.
@@ -101,12 +140,16 @@ Vor dem Start bestätigen lassen und dabei nennen:
 Ein OK für das Backup-System gilt nicht für das Produktivsystem.
 
 ```bash
-sudo bash <skill-ordner>/apply-release.sh <paket> --yes
+# auf dem Server
+sudo bash ~/fwm-release/apply-release.sh ~/fwm-release/<paket>.tar.gz --yes
+# per SSH
 ssh -t <host> 'sudo bash ~/fwm-release/apply-release.sh ~/fwm-release/<paket>.tar.gz --yes'
 ```
 
-- Den Befehl im Hintergrund starten (`run_in_background`), weil er länger als 10 Minuten
-  dauern kann, und auf die Benachrichtigung warten.
+- Führt Claude den Befehl selbst aus: im Hintergrund starten (`run_in_background`), weil er
+  länger als 10 Minuten dauern kann, und auf die Benachrichtigung warten.
+- Führt der Nutzer ihn mit `!` aus: Hinweis, dass die Eingabe bis zum Ende blockiert
+  (10–20 Minuten) und die Verbindung (SSH, Terminal) so lange offen bleiben muss.
 - Nach einem Abbruch die gleiche Version erneut einspielen: `--allow-same`.
   - Das ist sicher: Die SQL-Migrationen sind idempotent, und Datenmigrationen laufen nur einmal.
 
@@ -146,10 +189,11 @@ Erst den Abschnitt „Rollback“ der neuen Version in `UPDATE-MANJARO.md` lesen
 Datenbank-Restore nötig ist. Bei 1.5.0 → 1.4.1 ist keiner nötig, bei 1.4.0 → 1.3.x schon.
 
 ```bash
-# falls nötig: Datenbank und Uploads aus dem Pre-Update-Backup (interaktiv, Nutzer führt aus)
+# falls nötig: Datenbank und Uploads aus dem Pre-Update-Backup (interaktiv, Nutzer führt aus;
+# Rückfragen im Skript gehen nicht über Claude, daher in einem eigenen Terminal)
 sudo bash /var/www/feuerwehrmanagement/scripts/restore.sh
 # Programmstand: altes Paket einspielen; apply-release.sh nimmt dessen update.sh
-sudo bash apply-release.sh <altes-paket>.tar.gz --yes --allow-downgrade
+sudo bash ~/fwm-release/apply-release.sh ~/fwm-release/<altes-paket>.tar.gz --yes --allow-downgrade
 ```
 
 ## Regeln
