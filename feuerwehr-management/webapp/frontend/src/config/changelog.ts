@@ -20,6 +20,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.6.0',
+    previousVersion: '1.5.1',
+    date: '2026-12-03',
+    summary: 'In Entwicklung.',
+    sections: [],
+  },
+  {
     version: '1.5.1',
     previousVersion: '1.5.0',
     date: '2026-12-02',

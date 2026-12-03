@@ -5,6 +5,10 @@ Neueste Version zuerst. Die Einträge für Anwender stehen zusätzlich in
 Versionsnummer); beide Stellen gemeinsam pflegen. Update-Schritte für Produktiv- und
 Backup-System: `deploy/UPDATE-MANJARO.md`.
 
+## 1.6.0 – in Entwicklung (gegenüber 1.5.1)
+
+Noch keine Änderungen. Fehlerbehebungen für 1.5.x entstehen auf `support/1.5.0`.
+
 ## 1.5.1 – 2026-12-02 (gegenüber 1.5.0)
 
 Fehlerbehebungen aus dem Code-Review vom 02.12.2026 (`REVIEW-2026-12-02.md`) und deutlich mehr Tests.
