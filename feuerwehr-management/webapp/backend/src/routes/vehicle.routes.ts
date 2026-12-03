@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { createRouter } from '../utils/router';
 import { authenticate } from '../middleware/auth.middleware';
 import { requirePermission } from '../middleware/permission.middleware';
 import { BIT_VEHICLES } from '../config/permissionBits';
@@ -9,7 +9,7 @@ import {
   getEquipmentInspections, createEquipmentInspection, updateEquipmentInspection,
 } from '../controllers/vehicle.controller';
 
-const router = Router();
+const router = createRouter();
 
 router.use(authenticate);
 router.use(requirePermission(BIT_VEHICLES));

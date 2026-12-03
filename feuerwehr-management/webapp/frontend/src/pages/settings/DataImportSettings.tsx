@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { ArrowUpTrayIcon, DocumentTextIcon, InformationCircleIcon } from '@heroicons/react/24/outline';
 import { CheckCircleIcon, XCircleIcon } from '@heroicons/react/24/solid';
 import { settingsApi } from '../../api/settings';
+import { parseCsv } from '../../utils/csv';
 import { Button } from '../../components/ui/Button';
 
 type ImportType = 'articles' | 'inspections' | 'members';
@@ -71,48 +72,6 @@ const MEMBER_COLUMNS = [
   { name: 'qualTruppfuehrer', label: 'Truppführer (ja/nein)', required: false, example: 'nein' },
   { name: 'comment', label: 'Bemerkung', required: false, example: '' },
 ];
-
-function parseCsv(text: string): Array<Record<string, string>> {
-  const lines = text.split(/\r?\n/).filter(l => l.trim());
-  if (lines.length < 2) return [];
-
-  // Parse header - support both ; and , as delimiter, detect from header
-  const delimiter = lines[0].includes(';') ? ';' : ',';
-
-  const parseRow = (line: string): string[] => {
-    const values: string[] = [];
-    let current = '';
-    let inQuotes = false;
-    for (let i = 0; i < line.length; i++) {
-      const ch = line[i];
-      if (inQuotes) {
-        if (ch === '"' && line[i + 1] === '"') { current += '"'; i++; }
-        else if (ch === '"') inQuotes = false;
-        else current += ch;
-      } else {
-        if (ch === '"') inQuotes = true;
-        else if (ch === delimiter) { values.push(current.trim()); current = ''; }
-        else current += ch;
-      }
-    }
-    values.push(current.trim());
-    return values;
-  };
-
-  const headers = parseRow(lines[0]);
-  const rows: Array<Record<string, string>> = [];
-
-  for (let i = 1; i < lines.length; i++) {
-    const values = parseRow(lines[i]);
-    const row: Record<string, string> = {};
-    headers.forEach((h, idx) => {
-      if (values[idx] !== undefined && values[idx] !== '') row[h] = values[idx];
-    });
-    if (Object.keys(row).length > 0) rows.push(row);
-  }
-
-  return rows;
-}
 
 export function DataImportSettings() {
   const [importType, setImportType] = useState<ImportType>('articles');

@@ -17,6 +17,8 @@ import { Pagination } from '../../components/ui/Pagination';
 import { ArticleDefect, ArticleRepair, Article, DeviceClass } from '../../types';
 import { formatDate, formatCurrency } from '../../utils/format';
 import { settingsApi } from '../../api/settings';
+import { usePermission } from '../../hooks/usePermission';
+import { BIT_VEHICLES } from '../../config/permissionBits';
 
 type Tab = 'defects' | 'repairs';
 
@@ -148,11 +150,13 @@ function useArticles() {
   });
 }
 
-function ArticleSelector({ value, onChange, required }: { value: string; onChange: (val: string, label?: string) => void; required?: boolean }) {
+function ArticleSelector({ value, onChange, required, customLabel }: { value: string; onChange: (val: string, label?: string) => void; required?: boolean; customLabel?: string }) {
   const { data: articles } = useArticles();
+  const canReadVehicles = usePermission(BIT_VEHICLES);
   const { data: vehiclesRes } = useQuery({
     queryKey: ['vehicles-for-defects'],
     queryFn: () => client.get<{ data: Array<{ id: number; name: string }> }>('/vehicles').then(r => r.data.data),
+    enabled: canReadVehicles,
   });
   const { data: classesRes } = useQuery({
     queryKey: ['device-classes'],
@@ -222,7 +226,7 @@ function ArticleSelector({ value, onChange, required }: { value: string; onChang
           </optgroup>
         )}
         <optgroup label="Sonstige">
-          <option value="sonstige">Sonstige</option>
+          <option value="sonstige">{customLabel && value === 'sonstige' ? customLabel : 'Sonstige'}</option>
         </optgroup>
       </select>
     </div>
@@ -307,14 +311,16 @@ function DefectsTab() {
 
   function openCreate() {
     setEditItem(null);
+    setSubjectLabel('');
     setForm({ ...emptyDefectForm, reportedAt: new Date().toISOString().slice(0, 10) });
     setShowModal(true);
   }
 
   function openEdit(item: ArticleDefect) {
     setEditItem(item);
+    setSubjectLabel(item.articleId == null ? (item.subject || 'Sonstige') : '');
     setForm({
-      articleId: String(item.articleId),
+      articleId: item.articleId != null ? String(item.articleId) : 'sonstige',
       description: item.description,
       severity: item.severity,
       status: item.status,
@@ -330,6 +336,7 @@ function DefectsTab() {
   function closeModal() {
     setShowModal(false);
     setEditItem(null);
+    setSubjectLabel('');
     setForm({ ...emptyDefectForm });
   }
 
@@ -485,7 +492,7 @@ function DefectsTab() {
         }
       >
         <div className="space-y-4">
-          <ArticleSelector value={form.articleId} onChange={(val, label) => { u('articleId', val); if (label) setSubjectLabel(label); else setSubjectLabel(''); }} required />
+          <ArticleSelector value={form.articleId} customLabel={subjectLabel} onChange={(val, label) => { u('articleId', val); if (label) setSubjectLabel(label); else setSubjectLabel(''); }} required />
           <Textarea
             label="Beschreibung"
             value={form.description}
@@ -670,14 +677,16 @@ function RepairsTab() {
 
   function openCreate() {
     setEditItem(null);
+    setSubjectLabel('');
     setForm({ ...emptyRepairForm, repairedAt: new Date().toISOString().slice(0, 10) });
     setShowModal(true);
   }
 
   function openEdit(item: ArticleRepair) {
     setEditItem(item);
+    setSubjectLabel(item.articleId == null ? (item.subject || 'Sonstige') : '');
     setForm({
-      articleId: String(item.articleId),
+      articleId: item.articleId != null ? String(item.articleId) : 'sonstige',
       repairedAt: item.repairedAt ? item.repairedAt.slice(0, 10) : '',
       repairedBy: item.repairedBy,
       description: item.description,
@@ -691,6 +700,7 @@ function RepairsTab() {
   function closeModal() {
     setShowModal(false);
     setEditItem(null);
+    setSubjectLabel('');
     setForm({ ...emptyRepairForm });
   }
 
@@ -813,7 +823,7 @@ function RepairsTab() {
         }
       >
         <div className="space-y-4">
-          <ArticleSelector value={form.articleId} onChange={(val, label) => {
+          <ArticleSelector value={form.articleId} customLabel={subjectLabel} onChange={(val, label) => {
             setForm((f: RepairForm) => ({ ...f, articleId: val, defectId: '' }));
             setSubjectLabel(label || '');
           }} required />

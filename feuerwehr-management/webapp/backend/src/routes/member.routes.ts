@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { createRouter } from '../utils/router';
 import { authenticate } from '../middleware/auth.middleware';
 import { requireAdmin, requireAnyPermission } from '../middleware/permission.middleware';
 import { BIT_OPERATIONS, BIT_TRAINING } from '../config/permissionBits';
@@ -13,7 +13,7 @@ import {
   createMemberAbsence, updateMemberAbsence, deleteMemberAbsence,
 } from '../controllers/member.controller';
 
-const router = Router();
+const router = createRouter();
 
 router.use(authenticate);
 

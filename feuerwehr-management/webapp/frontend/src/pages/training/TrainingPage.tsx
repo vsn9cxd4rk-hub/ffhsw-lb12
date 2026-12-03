@@ -39,11 +39,13 @@ function CourseFormModal({ isOpen, onClose, editCourse, canEdit }: { isOpen: boo
   const [error, setError] = useState('');
   const [uploading, setUploading] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [certPath, setCertPath] = useState<string | null>(editCourse?.certificatePath ?? null);
 
   // Load certificate preview for images
   useEffect(() => {
-    if (!editCourse?.certificatePath) return;
-    const isImage = /\.(jpe?g|png)$/i.test(editCourse.certificatePath);
+    setPreviewUrl(null);
+    if (!editCourse || !certPath) return;
+    const isImage = /\.(jpe?g|png)$/i.test(certPath);
     if (!isImage) return;
     let url: string | null = null;
     trainingApi.downloadCertificate(editCourse.id).then(res => {
@@ -51,7 +53,7 @@ function CourseFormModal({ isOpen, onClose, editCourse, canEdit }: { isOpen: boo
       setPreviewUrl(url);
     }).catch(() => {});
     return () => { if (url) window.URL.revokeObjectURL(url); };
-  }, [editCourse?.id, editCourse?.certificatePath]);
+  }, [editCourse?.id, certPath]);
 
   const { data: categories } = useQuery({ queryKey: ['course-categories'], queryFn: () => trainingApi.getCategories().then(r => r.data.data as CourseCategory[]) });
   // The member picker needs GET /members (BIT_OPERATIONS); read-only viewers see the name from the course instead
@@ -88,7 +90,8 @@ function CourseFormModal({ isOpen, onClose, editCourse, canEdit }: { isOpen: boo
     setUploading(true);
     setError('');
     try {
-      await trainingApi.uploadCertificate(editCourse.id, file);
+      const res = await trainingApi.uploadCertificate(editCourse.id, file);
+      setCertPath(res.data?.data?.certificatePath ?? file.name);
       queryClient.invalidateQueries({ queryKey: ['courses'] });
     } catch (err: unknown) {
       setError((err as { response?: { data?: { error?: string } } })?.response?.data?.error || 'Upload fehlgeschlagen');
@@ -105,9 +108,11 @@ function CourseFormModal({ isOpen, onClose, editCourse, canEdit }: { isOpen: boo
       const url = window.URL.createObjectURL(new Blob([response.data]));
       const link = document.createElement('a');
       link.href = url;
-      link.download = `Urkunde_${editCourse.category?.name || editCourse.id}.pdf`;
+      const extMatch = certPath?.match(/\.[a-zA-Z0-9]+$/);
+      const ext = extMatch ? extMatch[0].toLowerCase() : '.pdf';
+      link.download = `Urkunde_${editCourse.category?.name || editCourse.id}${ext}`;
       link.click();
-      window.URL.revokeObjectURL(url);
+      setTimeout(() => window.URL.revokeObjectURL(url), 1000);
     } catch {
       setError('Download fehlgeschlagen');
     }
@@ -115,7 +120,11 @@ function CourseFormModal({ isOpen, onClose, editCourse, canEdit }: { isOpen: boo
 
   const deleteCertMutation = useMutation({
     mutationFn: () => trainingApi.deleteCertificate(editCourse!.id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['courses'] }),
+    onSuccess: () => {
+      setCertPath(null);
+      setPreviewUrl(null);
+      queryClient.invalidateQueries({ queryKey: ['courses'] });
+    },
   });
 
   const u = (f: string, v: string) => setForm(p => ({ ...p, [f]: v }));
@@ -165,7 +174,7 @@ function CourseFormModal({ isOpen, onClose, editCourse, canEdit }: { isOpen: boo
       {editCourse && (
           <div className="border-t border-gray-200 pt-4 mt-5">
             <h4 className="text-sm font-semibold text-gray-700 mb-2">Urkunde / Zertifikat</h4>
-            {editCourse.certificatePath ? (
+            {certPath ? (
               <div className="p-3 bg-green-50 border border-green-200 rounded-md space-y-3">
                 <div className="flex items-center gap-3">
                   {previewUrl ? (

@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { createRouter } from '../utils/router';
 import { authenticate } from '../middleware/auth.middleware';
 import { requireAdmin, requirePermissionForWrite } from '../middleware/permission.middleware';
 import { BIT_TRAINING } from '../config/permissionBits';
@@ -8,7 +8,7 @@ import {
   getCategories, createCategory, updateCategory, deleteCategory,
 } from '../controllers/training.controller';
 
-const router = Router();
+const router = createRouter();
 router.use(authenticate);
 
 // Categories are master data maintained under Einstellungen (admin only); reading stays open

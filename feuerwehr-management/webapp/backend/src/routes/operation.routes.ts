@@ -1,4 +1,5 @@
-import { Router, Request, Response } from 'express';
+import { Request, Response } from 'express';
+import { createRouter } from '../utils/router';
 import { authenticate } from '../middleware/auth.middleware';
 import { requirePermission } from '../middleware/permission.middleware';
 import { BIT_OPERATIONS } from '../config/permissionBits';
@@ -11,7 +12,7 @@ import {
 import { generateOperationReport, generatePersonnelSheet, generatePersonnelSheets } from '../services/report-generator.service';
 import { sendSuccess, sendError } from '../utils/response';
 
-const router = Router();
+const router = createRouter();
 router.use(authenticate);
 router.use(requirePermission(BIT_OPERATIONS));
 

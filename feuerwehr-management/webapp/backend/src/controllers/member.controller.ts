@@ -4,6 +4,7 @@ import { sendSuccess, sendError, sendPaginated } from '../utils/response';
 import { getPagination } from '../utils/pagination';
 import { convertDates } from '../utils/dates';
 import { pickWritable } from '../utils/body';
+import { param } from '../utils/params';
 
 const DATE_FIELDS = ['birthDate', 'memberSince', 'memberUntil', 'marriageDate'];
 const EXAMINATION_DATE_FIELDS = ['g25Date', 'g26Date', 'g30Date', 'agtTrainingDate', 'lkwLicenseExpiry'];
@@ -82,7 +83,7 @@ export async function getMembers(req: Request, res: Response): Promise<void> {
 
     sendPaginated(res, members, total, page, limit);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -106,13 +107,13 @@ export async function createMember(req: Request, res: Response): Promise<void> {
 
     sendSuccess(res, member, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function getMember(req: Request, res: Response): Promise<void> {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(param(req, 'id'));
     const member = await prisma.member.findFirst({
       where: { id, deletedAt: null },
       include: {
@@ -125,13 +126,13 @@ export async function getMember(req: Request, res: Response): Promise<void> {
     if (!member) { sendError(res, 'Mitglied nicht gefunden', 404); return; }
     sendSuccess(res, member);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function updateMember(req: Request, res: Response): Promise<void> {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(param(req, 'id'));
     const existing = await prisma.member.findFirst({ where: { id, deletedAt: null } });
     if (!existing) { sendError(res, 'Mitglied nicht gefunden', 404); return; }
 
@@ -187,75 +188,74 @@ export async function updateMember(req: Request, res: Response): Promise<void> {
 
     sendSuccess(res, member);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function deleteMember(req: Request, res: Response): Promise<void> {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(param(req, 'id'));
     await prisma.member.update({
       where: { id },
       data: { deletedAt: new Date(), isInactive: true },
     });
     sendSuccess(res, { message: 'Mitglied gelöscht' });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function getMemberHistory(req: Request, res: Response): Promise<void> {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(param(req, 'id'));
     const history = await prisma.memberHistory.findMany({
       where: { memberId: id },
       orderBy: { changedAt: 'desc' },
     });
     sendSuccess(res, history);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 // Family
 export async function createMemberFamily(req: Request, res: Response): Promise<void> {
   try {
-    const memberId = parseInt(req.params.id);
+    const memberId = parseInt(param(req, 'id'));
     const family = await prisma.memberFamily.create({
       data: { ...pickWritable('MemberFamily', req.body, ['memberId']), memberId } as any,
     });
     sendSuccess(res, family, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function updateMemberFamily(req: Request, res: Response): Promise<void> {
-  try {
-    const id = parseInt(req.params.familyId);
-    const family = await prisma.memberFamily.update({
-      where: { id },
-      data: pickWritable('MemberFamily', req.body, ['memberId']),
-    });
-    sendSuccess(res, family);
-  } catch (err) {
-    sendError(res, (err as Error).message);
-  }
+  const memberId = parseInt(param(req, 'id'));
+  const id = parseInt(param(req, 'familyId'));
+  const existing = await prisma.memberFamily.findFirst({ where: { id, memberId }, select: { id: true } });
+  if (!existing) { sendError(res, 'Angehöriger nicht gefunden', 404); return; }
+  const family = await prisma.memberFamily.update({
+    where: { id },
+    data: pickWritable('MemberFamily', req.body, ['memberId']),
+  });
+  sendSuccess(res, family);
 }
 
 export async function deleteMemberFamily(req: Request, res: Response): Promise<void> {
-  try {
-    await prisma.memberFamily.delete({ where: { id: parseInt(req.params.familyId) } });
-    sendSuccess(res, { message: 'Angehöriger gelöscht' });
-  } catch (err) {
-    sendError(res, (err as Error).message);
-  }
+  const memberId = parseInt(param(req, 'id'));
+  const id = parseInt(param(req, 'familyId'));
+  const existing = await prisma.memberFamily.findFirst({ where: { id, memberId }, select: { id: true } });
+  if (!existing) { sendError(res, 'Angehöriger nicht gefunden', 404); return; }
+  await prisma.memberFamily.delete({ where: { id } });
+  sendSuccess(res, { message: 'Angehöriger gelöscht' });
 }
 
 // Work
 export async function upsertMemberWork(req: Request, res: Response): Promise<void> {
   try {
-    const memberId = parseInt(req.params.id);
+    const memberId = parseInt(param(req, 'id'));
     const data = pickWritable('MemberWork', req.body, ['memberId']);
     const work = await prisma.memberWork.upsert({
       where: { memberId },
@@ -264,14 +264,14 @@ export async function upsertMemberWork(req: Request, res: Response): Promise<voi
     });
     sendSuccess(res, work);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 // Bank
 export async function upsertMemberBank(req: Request, res: Response): Promise<void> {
   try {
-    const memberId = parseInt(req.params.id);
+    const memberId = parseInt(param(req, 'id'));
     const data = pickWritable('MemberBank', req.body, ['memberId']);
     const bank = await prisma.memberBank.upsert({
       where: { memberId },
@@ -280,14 +280,14 @@ export async function upsertMemberBank(req: Request, res: Response): Promise<voi
     });
     sendSuccess(res, bank);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 // Examination
 export async function upsertMemberExamination(req: Request, res: Response): Promise<void> {
   try {
-    const memberId = parseInt(req.params.id);
+    const memberId = parseInt(param(req, 'id'));
     const data = convertDates(pickWritable('MemberExamination', req.body, ['memberId']), EXAMINATION_DATE_FIELDS);
     const exam = await prisma.memberExamination.upsert({
       where: { memberId },
@@ -296,27 +296,27 @@ export async function upsertMemberExamination(req: Request, res: Response): Prom
     });
     sendSuccess(res, exam);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 // Availability
 export async function createMemberAvailability(req: Request, res: Response): Promise<void> {
   try {
-    const memberId = parseInt(req.params.id);
+    const memberId = parseInt(param(req, 'id'));
     const av = await prisma.memberAvailability.create({
       data: { ...convertDates(pickWritable('MemberAvailability', req.body, ['memberId']), AVAILABILITY_DATE_FIELDS), memberId } as any,
     });
     sendSuccess(res, av, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 // Courses
 export async function getMemberCourses(req: Request, res: Response): Promise<void> {
   try {
-    const memberId = parseInt(req.params.id);
+    const memberId = parseInt(param(req, 'id'));
     const courses = await prisma.course.findMany({
       where: { memberId },
       include: { category: true },
@@ -324,7 +324,7 @@ export async function getMemberCourses(req: Request, res: Response): Promise<voi
     });
     sendSuccess(res, courses);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -348,7 +348,7 @@ async function applyQualificationFromCourse(memberId: number, categoryId: number
 
 export async function createMemberCourse(req: Request, res: Response): Promise<void> {
   try {
-    const memberId = parseInt(req.params.id);
+    const memberId = parseInt(param(req, 'id'));
     const course = await prisma.course.create({
       data: { ...convertDates(pickWritable('Course', req.body, ['memberId']), COURSE_DATE_FIELDS), memberId } as any,
       include: { category: true },
@@ -356,23 +356,22 @@ export async function createMemberCourse(req: Request, res: Response): Promise<v
     await applyQualificationFromCourse(memberId, course.categoryId, course.status);
     sendSuccess(res, course, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function updateMemberCourse(req: Request, res: Response): Promise<void> {
-  try {
-    const id = parseInt(req.params.courseId);
-    const course = await prisma.course.update({
-      where: { id },
-      data: convertDates(pickWritable('Course', req.body, ['memberId']), COURSE_DATE_FIELDS),
-      include: { category: true },
-    });
-    await applyQualificationFromCourse(course.memberId, course.categoryId, course.status);
-    sendSuccess(res, course);
-  } catch (err) {
-    sendError(res, (err as Error).message);
-  }
+  const memberId = parseInt(param(req, 'id'));
+  const id = parseInt(param(req, 'courseId'));
+  const existing = await prisma.course.findFirst({ where: { id, memberId }, select: { id: true } });
+  if (!existing) { sendError(res, 'Lehrgang nicht gefunden', 404); return; }
+  const course = await prisma.course.update({
+    where: { id },
+    data: convertDates(pickWritable('Course', req.body, ['memberId']), COURSE_DATE_FIELDS),
+    include: { category: true },
+  });
+  await applyQualificationFromCourse(course.memberId, course.categoryId, course.status);
+  sendSuccess(res, course);
 }
 
 // Groups
@@ -381,7 +380,7 @@ export async function getMemberGroups(_req: Request, res: Response): Promise<voi
     const groups = await prisma.memberGroup.findMany({ orderBy: { name: 'asc' } });
     sendSuccess(res, groups);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -390,89 +389,86 @@ export async function createMemberGroup(req: Request, res: Response): Promise<vo
     const group = await prisma.memberGroup.create({ data: pickWritable('MemberGroup', req.body) as any });
     sendSuccess(res, group, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function updateMemberGroup(req: Request, res: Response): Promise<void> {
   try {
-    const id = parseInt(req.params.groupId);
+    const id = parseInt(param(req, 'groupId'));
     const group = await prisma.memberGroup.update({ where: { id }, data: pickWritable('MemberGroup', req.body) });
     sendSuccess(res, group);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 // AGT Records
 export async function getAgtRecords(req: Request, res: Response): Promise<void> {
   try {
-    const memberId = parseInt(req.params.id);
+    const memberId = parseInt(param(req, 'id'));
     const records = await prisma.agtRecord.findMany({
       where: { memberId },
       orderBy: { date: 'desc' },
     });
     sendSuccess(res, records);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function createAgtRecord(req: Request, res: Response): Promise<void> {
   try {
-    const memberId = parseInt(req.params.id);
+    const memberId = parseInt(param(req, 'id'));
     const { type, date, result, notes } = req.body;
     const record = await prisma.agtRecord.create({
       data: { memberId, type, date: new Date(date), result: result || null, notes: notes || null },
     });
     sendSuccess(res, record, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function deleteAgtRecord(req: Request, res: Response): Promise<void> {
-  try {
-    const id = parseInt(req.params.recordId);
-    await prisma.agtRecord.delete({ where: { id } });
-    sendSuccess(res, { message: 'Eintrag gelöscht' });
-  } catch (err) {
-    sendError(res, (err as Error).message);
-  }
+  const memberId = parseInt(param(req, 'id'));
+  const id = parseInt(param(req, 'recordId'));
+  const existing = await prisma.agtRecord.findFirst({ where: { id, memberId }, select: { id: true } });
+  if (!existing) { sendError(res, 'Eintrag nicht gefunden', 404); return; }
+  await prisma.agtRecord.delete({ where: { id } });
+  sendSuccess(res, { message: 'Eintrag gelöscht' });
 }
 
 // Absences
 export async function createMemberAbsence(req: Request, res: Response): Promise<void> {
   try {
-    const memberId = parseInt(req.params.id);
+    const memberId = parseInt(param(req, 'id'));
     const absence = await prisma.absence.create({
       data: { ...convertDates(pickWritable('Absence', req.body, ['memberId']), ABSENCE_DATE_FIELDS), memberId } as any,
     });
     sendSuccess(res, absence, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function updateMemberAbsence(req: Request, res: Response): Promise<void> {
-  try {
-    const id = parseInt(req.params.absenceId);
-    const absence = await prisma.absence.update({
-      where: { id },
-      data: convertDates(pickWritable('Absence', req.body, ['memberId']), ABSENCE_DATE_FIELDS) as any,
-    });
-    sendSuccess(res, absence);
-  } catch (err) {
-    sendError(res, (err as Error).message);
-  }
+  const memberId = parseInt(param(req, 'id'));
+  const id = parseInt(param(req, 'absenceId'));
+  const existing = await prisma.absence.findFirst({ where: { id, memberId }, select: { id: true } });
+  if (!existing) { sendError(res, 'Abwesenheit nicht gefunden', 404); return; }
+  const absence = await prisma.absence.update({
+    where: { id },
+    data: convertDates(pickWritable('Absence', req.body, ['memberId']), ABSENCE_DATE_FIELDS) as any,
+  });
+  sendSuccess(res, absence);
 }
 
 export async function deleteMemberAbsence(req: Request, res: Response): Promise<void> {
-  try {
-    const id = parseInt(req.params.absenceId);
-    await prisma.absence.delete({ where: { id } });
-    sendSuccess(res, { message: 'Abwesenheit gelöscht' });
-  } catch (err) {
-    sendError(res, (err as Error).message);
-  }
+  const memberId = parseInt(param(req, 'id'));
+  const id = parseInt(param(req, 'absenceId'));
+  const existing = await prisma.absence.findFirst({ where: { id, memberId }, select: { id: true } });
+  if (!existing) { sendError(res, 'Abwesenheit nicht gefunden', 404); return; }
+  await prisma.absence.delete({ where: { id } });
+  sendSuccess(res, { message: 'Abwesenheit gelöscht' });
 }

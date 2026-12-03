@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { createRouter } from '../utils/router';
 import { authenticate } from '../middleware/auth.middleware';
 import { requireAdmin } from '../middleware/permission.middleware';
 import {
@@ -8,7 +8,7 @@ import {
 } from '../controllers/user.controller';
 import { validate } from '../middleware/validate.middleware';
 
-const router = Router();
+const router = createRouter();
 
 router.use(authenticate);
 

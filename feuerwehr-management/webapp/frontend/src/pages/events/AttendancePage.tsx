@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeftIcon, CheckIcon } from '@heroicons/react/24/outline';
 import { eventsApi } from '../../api/events';
 import { Button } from '../../components/ui/Button';
@@ -24,6 +24,7 @@ interface MemberItem {
 export function AttendancePage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [attendance, setAttendance] = useState<Record<number, string>>({});
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
@@ -52,7 +53,11 @@ export function AttendancePage() {
       }));
       return eventsApi.updateAttendance(parseInt(id!), records);
     },
-    onSuccess: () => { setSaved(true); setError(''); },
+    onSuccess: () => {
+      setSaved(true);
+      setError('');
+      queryClient.invalidateQueries({ queryKey: ['event-attendance', id] });
+    },
     onError: (err: unknown) => {
       const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error || 'Speichern fehlgeschlagen';
       setError(msg);

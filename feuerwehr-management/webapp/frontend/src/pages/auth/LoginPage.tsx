@@ -5,9 +5,9 @@ import { useAuthStore } from '../../store/auth.store';
 import { Button } from '../../components/ui/Button';
 import { LoadingSpinner } from '../../components/ui/LoadingSpinner';
 
-// Only app-internal paths, never "//host" or absolute URLs (open redirect)
-function safeRedirect(value: string | null): string {
-  return value && value.startsWith('/') && !value.startsWith('//') ? value : '/dashboard';
+// Only app-internal paths, never "//host", "/\host" or absolute URLs (open redirect)
+export function safeRedirect(value: string | null): string {
+  return value && value.startsWith('/') && !/^\/[/\\]/.test(value) ? value : '/dashboard';
 }
 
 export function LoginPage() {

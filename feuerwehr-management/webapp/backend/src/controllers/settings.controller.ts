@@ -6,6 +6,7 @@ import { pickWritable } from '../utils/body';
 import { addMonths } from '../utils/dates';
 import { categoryUploadDir, removeUpload, sendUpload, toStoredPath } from '../utils/files';
 import { createUpload, discardUpload } from '../utils/upload';
+import { param } from '../utils/params';
 
 export const templateUpload = createUpload({
   destination: () => categoryUploadDir('templates'),
@@ -13,21 +14,37 @@ export const templateUpload = createUpload({
   rejectMessage: 'Nur PDF-, Word- und Excel-Dateien sind erlaubt',
 });
 
+// Markers of the one-time data migrations (data-migrations.service.ts) share the table. They are
+// internal: not shown, and not writable through the settings form (which sends back everything
+// it loaded), otherwise a migration could be marked as done or be re-run.
+const INTERNAL_PREFIX = 'migration.';
+const KEY_RE = /^[A-Za-z][A-Za-z0-9_.-]{0,99}$/;
+
 export async function getSettings(_req: Request, res: Response): Promise<void> {
   try {
-    const settings = await prisma.setting.findMany({ orderBy: { key: 'asc' } });
+    const settings = await prisma.setting.findMany({ where: { NOT: { key: { startsWith: INTERNAL_PREFIX } } }, orderBy: { key: 'asc' } });
     const map = Object.fromEntries(settings.map(s => [s.key, s.value]));
     sendSuccess(res, map);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function updateSettings(req: Request, res: Response): Promise<void> {
   try {
-    const updates: Record<string, string> = req.body;
+    const body: unknown = req.body;
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      sendError(res, 'Einstellungen als Objekt erwartet', 400);
+      return;
+    }
+    const updates = Object.entries(body as Record<string, unknown>).filter(([key]) => !key.startsWith(INTERNAL_PREFIX));
+    const invalid = updates.find(([key, value]) => !KEY_RE.test(key) || !['string', 'number', 'boolean'].includes(typeof value));
+    if (invalid) {
+      sendError(res, `Ungültige Einstellung "${invalid[0].slice(0, 100)}"`, 400);
+      return;
+    }
     await Promise.all(
-      Object.entries(updates).map(([key, value]) =>
+      updates.map(([key, value]) =>
         prisma.setting.upsert({
           where: { key },
           update: { value: String(value) },
@@ -37,7 +54,7 @@ export async function updateSettings(req: Request, res: Response): Promise<void>
     );
     sendSuccess(res, { message: 'Einstellungen gespeichert' });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -47,7 +64,7 @@ export async function getRanks(_req: Request, res: Response): Promise<void> {
     const ranks = await prisma.rank.findMany({ orderBy: { sortOrder: 'asc' } });
     sendSuccess(res, ranks);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -56,25 +73,25 @@ export async function createRank(req: Request, res: Response): Promise<void> {
     const rank = await prisma.rank.create({ data: pickWritable('Rank', req.body) as any });
     sendSuccess(res, rank, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function updateRank(req: Request, res: Response): Promise<void> {
   try {
-    const rank = await prisma.rank.update({ where: { id: parseInt(req.params.id) }, data: pickWritable('Rank', req.body) });
+    const rank = await prisma.rank.update({ where: { id: parseInt(param(req, 'id')) }, data: pickWritable('Rank', req.body) });
     sendSuccess(res, rank);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function deleteRank(req: Request, res: Response): Promise<void> {
   try {
-    await prisma.rank.delete({ where: { id: parseInt(req.params.id) } });
+    await prisma.rank.delete({ where: { id: parseInt(param(req, 'id')) } });
     sendSuccess(res, { message: 'Dienstgrad gelöscht' });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -84,7 +101,7 @@ export async function getAbsenceReasons(_req: Request, res: Response): Promise<v
     const reasons = await prisma.absenceReason.findMany({ orderBy: { id: 'asc' } });
     sendSuccess(res, reasons);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -94,7 +111,7 @@ export async function getYears(_req: Request, res: Response): Promise<void> {
     const years = await prisma.year.findMany({ orderBy: { year: 'desc' } });
     sendSuccess(res, years);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -103,20 +120,22 @@ export async function createYear(req: Request, res: Response): Promise<void> {
     const y = await prisma.year.create({ data: pickWritable('Year', req.body) as any });
     sendSuccess(res, y, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function updateYear(req: Request, res: Response): Promise<void> {
   try {
-    const id = parseInt(req.params.id);
-    if (req.body.isActive) {
-      await prisma.year.updateMany({ where: { id: { not: id } }, data: { isActive: false } });
-    }
-    const y = await prisma.year.update({ where: { id }, data: pickWritable('Year', req.body) });
+    const id = parseInt(param(req, 'id'));
+    const y = await prisma.$transaction(async (tx) => {
+      if (req.body.isActive) {
+        await tx.year.updateMany({ where: { id: { not: id } }, data: { isActive: false } });
+      }
+      return tx.year.update({ where: { id }, data: pickWritable('Year', req.body) });
+    });
     sendSuccess(res, y);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -126,7 +145,7 @@ export async function getTemplates(_req: Request, res: Response): Promise<void> 
     const templates = await prisma.template.findMany({ orderBy: { name: 'asc' } });
     sendSuccess(res, templates);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -152,13 +171,14 @@ export async function uploadTemplate(req: Request, res: Response): Promise<void>
 
     sendSuccess(res, template, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    discardUpload(req.file);
+    throw err;
   }
 }
 
 export async function updateTemplate(req: Request, res: Response): Promise<void> {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(param(req, 'id'));
     const existing = await prisma.template.findUnique({ where: { id } });
     if (!existing) { discardUpload(req.file); sendError(res, 'Template nicht gefunden', 404); return; }
 
@@ -181,41 +201,42 @@ export async function updateTemplate(req: Request, res: Response): Promise<void>
 
     sendSuccess(res, template);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    discardUpload(req.file);
+    throw err;
   }
 }
 
 export async function downloadTemplate(req: Request, res: Response): Promise<void> {
   try {
-    const template = await prisma.template.findUnique({ where: { id: parseInt(req.params.id) } });
+    const template = await prisma.template.findUnique({ where: { id: parseInt(param(req, 'id')) } });
     if (!template) { sendError(res, 'Template nicht gefunden', 404); return; }
     sendUpload(res, template.filePath, template.name + path.extname(template.filePath), template.mimeType);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function deleteTemplate(req: Request, res: Response): Promise<void> {
   try {
-    const template = await prisma.template.findUnique({ where: { id: parseInt(req.params.id) } });
+    const template = await prisma.template.findUnique({ where: { id: parseInt(param(req, 'id')) } });
     if (!template) { sendError(res, 'Template nicht gefunden', 404); return; }
     removeUpload(template.filePath);
     await prisma.template.delete({ where: { id: template.id } });
     sendSuccess(res, { message: 'Template gelöscht' });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function getTemplateHistory(req: Request, res: Response): Promise<void> {
   try {
     const history = await prisma.templateHistory.findMany({
-      where: { templateId: parseInt(req.params.id) },
+      where: { templateId: parseInt(param(req, 'id')) },
       orderBy: { changedAt: 'desc' },
     });
     sendSuccess(res, history);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -235,7 +256,7 @@ export async function getDeviceClasses(_req: Request, res: Response): Promise<vo
     });
     sendSuccess(res, classes);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -244,52 +265,66 @@ export async function createDeviceClass(req: Request, res: Response): Promise<vo
     const dc = await prisma.deviceClass.create({ data: { name: req.body.name, sortOrder: req.body.sortOrder || 0 } });
     sendSuccess(res, dc, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function updateDeviceClass(req: Request, res: Response): Promise<void> {
   try {
-    const dc = await prisma.deviceClass.update({ where: { id: parseInt(req.params.id) }, data: pickWritable('DeviceClass', req.body) });
+    const dc = await prisma.deviceClass.update({ where: { id: parseInt(param(req, 'id')) }, data: pickWritable('DeviceClass', req.body) });
     sendSuccess(res, dc);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function deleteDeviceClass(req: Request, res: Response): Promise<void> {
   try {
-    await prisma.deviceClass.delete({ where: { id: parseInt(req.params.id) } });
+    const id = parseInt(param(req, 'id'));
+    await prisma.$transaction(async (tx) => {
+      const subclasses = await tx.deviceSubclass.findMany({ where: { deviceClassId: id }, select: { id: true } });
+      const subclassIds = subclasses.map(s => s.id);
+      if (subclassIds.length > 0) {
+        const criteria = await tx.inspectionCriterion.findMany({ where: { deviceSubclassId: { in: subclassIds } }, select: { id: true } });
+        const criterionIds = criteria.map(c => c.id);
+        if (criterionIds.length > 0) {
+          await tx.inspectionCriterionResult.deleteMany({ where: { criterionId: { in: criterionIds } } });
+          await tx.inspectionCriterion.deleteMany({ where: { id: { in: criterionIds } } });
+        }
+        await tx.deviceSubclass.deleteMany({ where: { id: { in: subclassIds } } });
+      }
+      await tx.deviceClass.delete({ where: { id } });
+    });
     sendSuccess(res, { message: 'Geräteklasse gelöscht' });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function createSubclass(req: Request, res: Response): Promise<void> {
   try {
-    const classId = parseInt(req.params.classId);
+    const classId = parseInt(param(req, 'classId'));
     const sc = await prisma.deviceSubclass.create({
       data: { deviceClassId: classId, name: req.body.name, sortOrder: req.body.sortOrder || 0 },
     });
     sendSuccess(res, sc, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function updateSubclass(req: Request, res: Response): Promise<void> {
   try {
-    const sc = await prisma.deviceSubclass.update({ where: { id: parseInt(req.params.id) }, data: pickWritable('DeviceSubclass', req.body) });
+    const sc = await prisma.deviceSubclass.update({ where: { id: parseInt(param(req, 'id')) }, data: pickWritable('DeviceSubclass', req.body) });
     sendSuccess(res, sc);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function deleteSubclass(req: Request, res: Response): Promise<void> {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(param(req, 'id'));
     await prisma.$transaction(async (tx) => {
       const criteria = await tx.inspectionCriterion.findMany({ where: { deviceSubclassId: id }, select: { id: true } });
       const criterionIds = criteria.map(c => c.id);
@@ -301,41 +336,41 @@ export async function deleteSubclass(req: Request, res: Response): Promise<void>
     });
     sendSuccess(res, { message: 'Unterklasse gelöscht' });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function createCriterion(req: Request, res: Response): Promise<void> {
   try {
-    const subclassId = parseInt(req.params.subclassId);
+    const subclassId = parseInt(param(req, 'subclassId'));
     const criterion = await prisma.inspectionCriterion.create({
       data: { deviceSubclassId: subclassId, name: req.body.name, sortOrder: req.body.sortOrder || 0 },
     });
     sendSuccess(res, criterion, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function updateCriterion(req: Request, res: Response): Promise<void> {
   try {
-    const criterion = await prisma.inspectionCriterion.update({ where: { id: parseInt(req.params.id) }, data: pickWritable('InspectionCriterion', req.body) });
+    const criterion = await prisma.inspectionCriterion.update({ where: { id: parseInt(param(req, 'id')) }, data: pickWritable('InspectionCriterion', req.body) });
     sendSuccess(res, criterion);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function deleteCriterion(req: Request, res: Response): Promise<void> {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(param(req, 'id'));
     await prisma.$transaction(async (tx) => {
       await tx.inspectionCriterionResult.deleteMany({ where: { criterionId: id } });
       await tx.inspectionCriterion.delete({ where: { id } });
     });
     sendSuccess(res, { message: 'Prüfkriterium gelöscht' });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -345,7 +380,7 @@ export async function getInspectionTypes(_req: Request, res: Response): Promise<
     const types = await prisma.inspectionType.findMany({ orderBy: { name: 'asc' } });
     sendSuccess(res, types);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -354,25 +389,25 @@ export async function createInspectionType(req: Request, res: Response): Promise
     const t = await prisma.inspectionType.create({ data: { name: req.body.name, description: req.body.description || null } });
     sendSuccess(res, t, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function updateInspectionType(req: Request, res: Response): Promise<void> {
   try {
-    const t = await prisma.inspectionType.update({ where: { id: parseInt(req.params.id) }, data: pickWritable('InspectionType', req.body) });
+    const t = await prisma.inspectionType.update({ where: { id: parseInt(param(req, 'id')) }, data: pickWritable('InspectionType', req.body) });
     sendSuccess(res, t);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function deleteInspectionType(req: Request, res: Response): Promise<void> {
   try {
-    await prisma.inspectionType.delete({ where: { id: parseInt(req.params.id) } });
+    await prisma.inspectionType.delete({ where: { id: parseInt(param(req, 'id')) } });
     sendSuccess(res, { message: 'Prüfungsart gelöscht' });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -516,7 +551,7 @@ export async function importArticles(req: Request, res: Response): Promise<void>
 
     sendSuccess(res, { imported, skipped, errors, total: rows.length });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -616,7 +651,7 @@ export async function importInspections(req: Request, res: Response): Promise<vo
 
     sendSuccess(res, { imported, errors, total: rows.length });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -721,6 +756,6 @@ export async function importMembers(req: Request, res: Response): Promise<void> 
 
     sendSuccess(res, { imported, skipped, errors, total: rows.length });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }

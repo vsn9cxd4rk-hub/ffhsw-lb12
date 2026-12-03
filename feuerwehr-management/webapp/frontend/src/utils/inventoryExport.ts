@@ -39,14 +39,14 @@ export function exportInventoryCsv(articles: Article[]) {
     .map(row => row.map(cell => '"' + String(cell).replace(/"/g, '""') + '"').join(';'))
     .join('\n');
 
-  const bom = '﻿';
+  const bom = '\uFEFF';
   const blob = new Blob([bom + csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = 'Bestandsliste_' + new Date().toISOString().split('T')[0] + '.csv';
   a.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function exportInventoryPdf(articles: Article[], title: string) {
@@ -80,7 +80,7 @@ export function exportInventoryPdf(articles: Article[], title: string) {
     a.din || '-',
     a.inspectionInterval ? a.inspectionInterval + ' Mon.' : '-',
     a.lastInspection ? formatDate(a.lastInspection.inspectedAt) + (a.lastInspection.result === 'passed' ? ' (io)' : ' (nio)') : '-',
-    a.value ? a.value.toLocaleString('de-DE', { minimumFractionDigits: 2 }) + ' EUR' : '-',
+    a.value != null ? a.value.toLocaleString('de-DE', { minimumFractionDigits: 2 }) + ' EUR' : '-',
     a.isDecommissioned ? 'Außer Dienst' : 'Aktiv',
   ]);
 

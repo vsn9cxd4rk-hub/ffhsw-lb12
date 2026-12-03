@@ -99,7 +99,7 @@ export class AuthService {
     const now = new Date();
     if (!stored || stored.expiresAt < now) {
       if (stored) {
-        await prisma.refreshToken.delete({ where: { id: stored.id } });
+        await prisma.refreshToken.deleteMany({ where: { id: stored.id } });
       }
       throw new Error('Refresh token ungültig oder abgelaufen');
     }
@@ -111,8 +111,14 @@ export class AuthService {
       throw new Error('Benutzer deaktiviert');
     }
 
-    // updateMany: a parallel logout may have deleted the row in the meantime
-    await prisma.refreshToken.updateMany({ where: { id: stored.id }, data: { expiresAt: getRefreshTokenExpiry() } });
+    // updateMany: if a parallel logout deleted the row in the meantime, reject instead of reviving the session
+    const extended = await prisma.refreshToken.updateMany({
+      where: { id: stored.id },
+      data: { expiresAt: getRefreshTokenExpiry() },
+    });
+    if (extended.count === 0) {
+      throw new Error('Refresh token ungültig oder abgelaufen');
+    }
 
     return buildSession(user);
   }

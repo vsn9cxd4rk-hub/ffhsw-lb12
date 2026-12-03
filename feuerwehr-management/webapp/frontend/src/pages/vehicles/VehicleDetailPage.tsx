@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeftIcon, PlusIcon, PrinterIcon } from '@heroicons/react/24/outline';
@@ -182,6 +182,21 @@ function LogbookFormModal({ isOpen, onClose, vehicleId, entry }: { isOpen: boole
     notes: entry?.notes || '',
   });
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (isOpen) {
+      setForm({
+        date: entry?.date?.substring(0, 10) || '',
+        driver: entry?.driver || '',
+        purpose: entry?.purpose || '',
+        destination: entry?.destination || '',
+        startMileage: entry?.startMileage?.toString() || '',
+        endMileage: entry?.endMileage?.toString() || '',
+        notes: entry?.notes || '',
+      });
+      setError('');
+    }
+  }, [isOpen, entry]);
 
   const mutation = useMutation({
     mutationFn: () => {

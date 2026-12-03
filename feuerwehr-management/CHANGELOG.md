@@ -5,6 +5,53 @@ Neueste Version zuerst. Die Einträge für Anwender stehen zusätzlich in
 Versionsnummer); beide Stellen gemeinsam pflegen. Update-Schritte für Produktiv- und
 Backup-System: `deploy/UPDATE-MANJARO.md`.
 
+## 1.4.2 – 2026-12-03 (gegenüber 1.4.1)
+
+Die Fehlerbehebungen aus dem Code-Review vom 02.12.2026 (`REVIEW-2026-12-02.md`, erstellt für
+1.5.0), soweit sie die Reihe 1.4 betreffen; entspricht 1.5.1 ohne das Modul S2 Lage. Keine
+Schemaänderung, keine neuen Abhängigkeiten.
+
+### Behoben (Oberfläche)
+
+- Absturz (weiße Seite) beim Wechsel zwischen Bestand und Einstellungen → Lager bzw. Prüfarten (unterschiedliche Daten im selben Cache-Eintrag).
+- Mängel/Reparaturen an Fahrzeugen oder „Sonstigem“: Beim Bearbeiten ging die Zuordnung verloren; Gerätewarte ohne Fahrzeugrecht erhielten einen 403-Fehler.
+- Artikel: Der Button zum Hochladen eines PDFs reagierte nicht.
+- Abwesenheiten, Familienangehörige und Fahrtenbuch: Bearbeiten öffnete mit leeren oder veralteten Werten.
+- CSV-Import scheiterte an den eigenen Exporten (UTF-8-BOM); mehrzeilige Felder in Anführungszeichen werden jetzt gelesen.
+- Listen aktualisieren sich nach Prüfungen, Anwesenheit und Urkunden; Urkunden werden mit ihrer echten Dateiendung heruntergeladen.
+- Statistik: Prozentangabe im Kreisdiagramm; Einsatz: frei eingegebene Stichworte gingen beim Speichern verloren; Bestandsliste als PDF zeigt Wert 0 als „0,00 EUR“.
+- QR-Etiketten mit Sonderzeichen in der Inventarnummer; Anmeldung: weitere Form der Weiterleitung auf fremde Seiten blockiert.
+- Unerwartete Fehler zeigen eine Fehlerseite statt einer leeren Seite.
+
+### Behoben (Server)
+
+- Datenbankfehler kommen mit passendem Status (400/404/409) statt 500 und ohne interne Fehlermeldung.
+- Unterobjekte (Dokumente, Zeiten, Personal, Familienangehörige, Logbucheinträge usw.) werden nur über ihr eigenes Elternobjekt geändert oder gelöscht, sonst 404.
+- Prüfbuch: Prüfung ohne Kriterienergebnisse trotz Pflichtkriterien wird abgelehnt; Ändern einer Prüfung berücksichtigt den Prüfplan der Prüfart; ausgemusterte Artikel erscheinen nicht mehr als fällig; Prüferliste nach Berechtigung statt Gruppenname, ohne inaktive Benutzer.
+- Ausbildung: Abgeschlossene Lehrgänge setzen die Qualifikation am Mitglied auch, wenn sie über die Ausbildungsseite erfasst werden.
+- Geräteklasse mit vorhandenen Prüfergebnissen ließ sich nicht löschen.
+- Beim Löschen von Terminen, Einsätzen, Artikeln und Lehrgängen werden die hochgeladenen Dateien mit gelöscht; fehlgeschlagene Uploads hinterlassen keine Dateien.
+- Freitext mit `$` beschädigte erzeugte Word-Berichte; parallele PDF-Konvertierungen mit LibreOffice behindern sich nicht mehr.
+- Dashboard zeigt Einsätze, Fahrzeuge und Geräte nur mit der jeweiligen Berechtigung.
+- Ungültige Datumswerte, Seitenzahlen, Jahreszahlen und km-Stände werden mit 400 abgelehnt; Mängel/Reparaturen: Pflichtdatum wird nicht mehr geleert.
+- Einstellungen: Die internen Marker der Datenmigrationen (`migration.*`) sind über das Einstellungsformular weder sichtbar noch änderbar; Schlüssel und Werte werden geprüft (aus 1.5.0).
+- Sicherheit: CORS mit `CORS_ORIGIN=*` erlaubt keine Anmeldedaten von beliebigen Seiten mehr; JWT nur HS256; Token-Erneuerung bei gleichzeitiger Abmeldung.
+
+### Technisch
+
+- Die Controller entsprechen denen aus 1.5.1 und geben Fehler an den zentralen Error-Handler weiter. Express 4 reicht abgelehnte Promises nicht selbst weiter (Express 5 schon); das übernimmt `createRouter()` in `src/utils/router.ts`, das alle Routen-Dateien verwenden. `src/utils/params.ts` (`param(req, name)`) ist aus 1.5.0 übernommen.
+
+### Tests
+
+- Backend: neue Testdateien aus 1.5.1 ohne die S2-Fälle.
+- Frontend: neue Unit-Tests ohne Server (`npm run test:unit`).
+
+### Für Administratoren
+
+- Keine SQL-Migration. Update mit `update.sh` wie gewohnt (`deploy/UPDATE-MANJARO.md`).
+- `backup.sh` und `restore.sh` lesen das Datenbank-Passwort jetzt aus `DATABASE_URL` (auch URL-kodiert); `update.sh` kopiert die neuen Skripte.
+- Wird LibreOffice parallel genutzt, legt jede Konvertierung ein eigenes Profil im Temp-Verzeichnis an.
+
 ## 1.4.1 – 2026-11-22 (gegenüber 1.4.0)
 
 Wartungs-Update mit zwei Fehlerkorrekturen, ohne Änderung am Datenbankschema.

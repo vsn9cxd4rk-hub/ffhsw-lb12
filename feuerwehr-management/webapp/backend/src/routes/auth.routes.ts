@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { createRouter } from '../utils/router';
 import { authenticate } from '../middleware/auth.middleware';
 import { validate } from '../middleware/validate.middleware';
 import {
@@ -6,7 +6,7 @@ import {
   loginValidation, changePasswordValidation,
 } from '../controllers/auth.controller';
 
-const router = Router();
+const router = createRouter();
 
 router.post('/login', loginValidation, validate, login);
 router.post('/logout', logout);

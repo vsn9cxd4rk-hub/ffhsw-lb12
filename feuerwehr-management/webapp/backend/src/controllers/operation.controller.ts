@@ -7,6 +7,7 @@ import { pickWritable } from '../utils/body';
 import { recordUploadDir, removeUpload, sendUpload, toStoredPath } from '../utils/files';
 import { createUpload, discardUpload } from '../utils/upload';
 import { AUTHOR_ROLE_COMMANDER } from '../services/report-generator.service';
+import { param } from '../utils/params';
 
 const OPERATION_DATE_FIELDS = ['date'];
 
@@ -17,7 +18,7 @@ const OPERATION_DATE_FIELDS = ['date'];
 const OPERATION_DERIVED_FIELDS = ['vehicles', 'leaderCount', 'memberCount', 'departureTime', 'arrivalTime', 'returnTime'];
 
 export const uploadMiddleware = createUpload({
-  destination: (req) => recordUploadDir('operations', req.params.id),
+  destination: (req) => recordUploadDir('operations', param(req, 'id')),
   kinds: ['pdf', 'doc', 'docx'],
   rejectMessage: 'Nur PDF- und Word-Dateien sind erlaubt',
 });
@@ -52,7 +53,7 @@ export async function getOperations(req: Request, res: Response): Promise<void> 
 
     sendPaginated(res, ops, total, page, limit);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -63,13 +64,13 @@ export async function createOperation(req: Request, res: Response): Promise<void
     });
     sendSuccess(res, op, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function getOperation(req: Request, res: Response): Promise<void> {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(param(req, 'id'));
     const op = await prisma.operation.findUnique({
       where: { id },
       include: { times: true },
@@ -77,30 +78,29 @@ export async function getOperation(req: Request, res: Response): Promise<void> {
     if (!op) { sendError(res, 'Einsatz nicht gefunden', 404); return; }
     sendSuccess(res, op);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function updateOperation(req: Request, res: Response): Promise<void> {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(param(req, 'id'));
     const data = convertDates(pickWritable('Operation', req.body, OPERATION_DERIVED_FIELDS), OPERATION_DATE_FIELDS) as any;
     // A separate commander only exists when the author was not in charge themselves
     if (data.authorRole === AUTHOR_ROLE_COMMANDER) data.commanderName = null;
     const op = await prisma.operation.update({ where: { id }, data });
     sendSuccess(res, op);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function deleteOperation(req: Request, res: Response): Promise<void> {
-  try {
-    await prisma.operation.delete({ where: { id: parseInt(req.params.id) } });
-    sendSuccess(res, { message: 'Einsatz gelöscht' });
-  } catch (err) {
-    sendError(res, (err as Error).message);
-  }
+  const id = parseInt(param(req, 'id'));
+  const docs = await prisma.operationDocument.findMany({ where: { operationId: id }, select: { filePath: true } });
+  await prisma.operation.delete({ where: { id } });
+  for (const doc of docs) removeUpload(doc.filePath);
+  sendSuccess(res, { message: 'Einsatz gelöscht' });
 }
 
 // Times
@@ -133,57 +133,57 @@ async function syncOperationAggregates(operationId: number): Promise<void> {
 
 export async function createOperationTime(req: Request, res: Response): Promise<void> {
   try {
-    const operationId = parseInt(req.params.id);
+    const operationId = parseInt(param(req, 'id'));
     const t = await prisma.operationTime.create({
       data: { ...pickWritable('OperationTime', req.body, ['operationId']), operationId } as any,
     });
     await syncOperationAggregates(operationId);
     sendSuccess(res, t, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function updateOperationTime(req: Request, res: Response): Promise<void> {
-  try {
-    const t = await prisma.operationTime.update({
-      where: { id: parseInt(req.params.timeId) },
-      data: pickWritable('OperationTime', req.body, ['operationId']),
-    });
-    await syncOperationAggregates(t.operationId);
-    sendSuccess(res, t);
-  } catch (err) {
-    sendError(res, (err as Error).message);
-  }
+  const operationId = parseInt(param(req, 'id'));
+  const id = parseInt(param(req, 'timeId'));
+  const existing = await prisma.operationTime.findFirst({ where: { id, operationId }, select: { id: true } });
+  if (!existing) { sendError(res, 'Zeiteintrag nicht gefunden', 404); return; }
+  const t = await prisma.operationTime.update({
+    where: { id },
+    data: pickWritable('OperationTime', req.body, ['operationId']),
+  });
+  await syncOperationAggregates(operationId);
+  sendSuccess(res, t);
 }
 
 export async function deleteOperationTime(req: Request, res: Response): Promise<void> {
-  try {
-    const t = await prisma.operationTime.delete({ where: { id: parseInt(req.params.timeId) } });
-    await syncOperationAggregates(t.operationId);
-    sendSuccess(res, { message: 'Zeiteintrag gelöscht' });
-  } catch (err) {
-    sendError(res, (err as Error).message);
-  }
+  const operationId = parseInt(param(req, 'id'));
+  const id = parseInt(param(req, 'timeId'));
+  const existing = await prisma.operationTime.findFirst({ where: { id, operationId }, select: { id: true } });
+  if (!existing) { sendError(res, 'Zeiteintrag nicht gefunden', 404); return; }
+  await prisma.operationTime.delete({ where: { id } });
+  await syncOperationAggregates(operationId);
+  sendSuccess(res, { message: 'Zeiteintrag gelöscht' });
 }
 
 // Documents
 export async function getDocuments(req: Request, res: Response): Promise<void> {
   try {
-    const operationId = parseInt(req.params.id);
+    const operationId = parseInt(param(req, 'id'));
     const documents = await prisma.operationDocument.findMany({
       where: { operationId },
       orderBy: { createdAt: 'desc' },
     });
     sendSuccess(res, documents);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function uploadDocument(req: Request, res: Response): Promise<void> {
   try {
-    const operationId = parseInt(req.params.id);
+    const operationId = parseInt(param(req, 'id'));
     if (!req.file) {
       sendError(res, 'Keine Datei hochgeladen', 400);
       return;
@@ -206,41 +206,36 @@ export async function uploadDocument(req: Request, res: Response): Promise<void>
     });
     sendSuccess(res, doc, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    discardUpload(req.file);
+    throw err;
   }
 }
 
 export async function downloadDocument(req: Request, res: Response): Promise<void> {
-  try {
-    const doc = await prisma.operationDocument.findUnique({
-      where: { id: parseInt(req.params.docId) },
-    });
-    if (!doc) { sendError(res, 'Dokument nicht gefunden', 404); return; }
-    sendUpload(res, doc.filePath, doc.fileName, doc.mimeType);
-  } catch (err) {
-    sendError(res, (err as Error).message);
-  }
+  const operationId = parseInt(param(req, 'id'));
+  const doc = await prisma.operationDocument.findFirst({
+    where: { id: parseInt(param(req, 'docId')), operationId },
+  });
+  if (!doc) { sendError(res, 'Dokument nicht gefunden', 404); return; }
+  sendUpload(res, doc.filePath, doc.fileName, doc.mimeType);
 }
 
 export async function deleteDocument(req: Request, res: Response): Promise<void> {
-  try {
-    const doc = await prisma.operationDocument.findUnique({
-      where: { id: parseInt(req.params.docId) },
-    });
-    if (!doc) { sendError(res, 'Dokument nicht gefunden', 404); return; }
+  const operationId = parseInt(param(req, 'id'));
+  const doc = await prisma.operationDocument.findFirst({
+    where: { id: parseInt(param(req, 'docId')), operationId },
+  });
+  if (!doc) { sendError(res, 'Dokument nicht gefunden', 404); return; }
 
-    removeUpload(doc.filePath);
-    await prisma.operationDocument.delete({ where: { id: doc.id } });
-    sendSuccess(res, { message: 'Dokument gelöscht' });
-  } catch (err) {
-    sendError(res, (err as Error).message);
-  }
+  removeUpload(doc.filePath);
+  await prisma.operationDocument.delete({ where: { id: doc.id } });
+  sendSuccess(res, { message: 'Dokument gelöscht' });
 }
 
 // Personnel
 export async function getPersonnel(req: Request, res: Response): Promise<void> {
   try {
-    const operationId = parseInt(req.params.id);
+    const operationId = parseInt(param(req, 'id'));
     const personnel = await prisma.operationPersonnel.findMany({
       where: { operationId },
       include: {
@@ -256,13 +251,13 @@ export async function getPersonnel(req: Request, res: Response): Promise<void> {
     });
     sendSuccess(res, personnel);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function addPersonnel(req: Request, res: Response): Promise<void> {
   try {
-    const operationId = parseInt(req.params.id);
+    const operationId = parseInt(param(req, 'id'));
     const { memberId, vehicleName, function: fn, section } = req.body;
     const p = await prisma.operationPersonnel.create({
       data: { operationId, memberId, vehicleName, function: fn, section: section || 'deployed' },
@@ -278,36 +273,36 @@ export async function addPersonnel(req: Request, res: Response): Promise<void> {
     });
     sendSuccess(res, p, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function updatePersonnel(req: Request, res: Response): Promise<void> {
-  try {
-    const p = await prisma.operationPersonnel.update({
-      where: { id: parseInt(req.params.personnelId) },
-      data: pickWritable('OperationPersonnel', req.body, ['operationId']),
-      include: {
-        member: {
-          select: {
-            id: true, firstName: true, lastName: true,
-            qualAGT: true, qualGruppenfuehrer: true, qualZugfuehrer: true,
-            qualLicenseC: true, qualLicenseB: true,
-          },
+  const operationId = parseInt(param(req, 'id'));
+  const id = parseInt(param(req, 'personnelId'));
+  const existing = await prisma.operationPersonnel.findFirst({ where: { id, operationId }, select: { id: true } });
+  if (!existing) { sendError(res, 'Einsatzkraft nicht gefunden', 404); return; }
+  const p = await prisma.operationPersonnel.update({
+    where: { id },
+    data: pickWritable('OperationPersonnel', req.body, ['operationId']),
+    include: {
+      member: {
+        select: {
+          id: true, firstName: true, lastName: true,
+          qualAGT: true, qualGruppenfuehrer: true, qualZugfuehrer: true,
+          qualLicenseC: true, qualLicenseB: true,
         },
       },
-    });
-    sendSuccess(res, p);
-  } catch (err) {
-    sendError(res, (err as Error).message);
-  }
+    },
+  });
+  sendSuccess(res, p);
 }
 
 export async function deletePersonnel(req: Request, res: Response): Promise<void> {
-  try {
-    await prisma.operationPersonnel.delete({ where: { id: parseInt(req.params.personnelId) } });
-    sendSuccess(res, { message: 'Einsatzkraft entfernt' });
-  } catch (err) {
-    sendError(res, (err as Error).message);
-  }
+  const operationId = parseInt(param(req, 'id'));
+  const id = parseInt(param(req, 'personnelId'));
+  const existing = await prisma.operationPersonnel.findFirst({ where: { id, operationId }, select: { id: true } });
+  if (!existing) { sendError(res, 'Einsatzkraft nicht gefunden', 404); return; }
+  await prisma.operationPersonnel.delete({ where: { id } });
+  sendSuccess(res, { message: 'Einsatzkraft entfernt' });
 }

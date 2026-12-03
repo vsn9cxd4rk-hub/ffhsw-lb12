@@ -1,8 +1,10 @@
 # Update-Anleitung (Manjaro Linux)
 
-- [Update 1.4.0 auf 1.4.1](#update-140-auf-141) – aktuelle Version der Reihe 1.4
+- [Update 1.4.1 auf 1.4.2](#update-141-auf-142) – aktuelle Version der Reihe 1.4
+- [Update 1.4.0 auf 1.4.1](#update-140-auf-141) – wer noch auf 1.4.0 ist: diese Anleitung direkt
+  mit dem 1.4.2-Quellcode durchführen
 - [Update 1.3.x auf 1.4.0](#update-13x-auf-140) – wer noch auf 1.3.x ist: diese Anleitung direkt
-  mit dem 1.4.1-Quellcode durchführen, Node.js ≥ 22 beachten
+  mit dem 1.4.2-Quellcode durchführen, Node.js ≥ 22 beachten
 
 Pfade in dieser Anleitung: Installation unter `/var/www/feuerwehrmanagement`, neuer Quellcode
 (entpacktes Release-Paket oder Git-Checkout) unter `/pfad/zum/projekt`. Gilt für Produktiv-
@@ -11,9 +13,53 @@ und Backup-System.
 Release-Paket entpacken:
 
 ```bash
-tar -xzf feuerwehr-management-system_v1.4.1.tar.gz -C /tmp
-# /pfad/zum/projekt ist dann /tmp/feuerwehr-management-system_v1.4.1
+tar -xzf feuerwehr-management-system_v1.4.2.tar.gz -C /tmp
+# /pfad/zum/projekt ist dann /tmp/feuerwehr-management-system_v1.4.2
 ```
+
+---
+
+## Update 1.4.1 auf 1.4.2
+
+Wartungs-Update mit den Fehlerbehebungen aus dem Code-Review vom 02.12.2026 (siehe
+`CHANGELOG.md`), ohne Änderung am Datenbankschema und ohne neue Abhängigkeiten. Dauer ca.
+10 Minuten, das Backend ist dabei ca. 1 Minute nicht erreichbar.
+
+| Bereich | Änderung | Wer erledigt es |
+| --- | --- | --- |
+| `backup.sh`, `restore.sh` | lesen das DB-Passwort aus `DATABASE_URL` | `update.sh` kopiert sie |
+| Datenbank, `.env`, nginx, Node.js | keine Änderung | – |
+
+### Schritt 1: Backup erstellen
+
+```bash
+sudo bash /var/www/feuerwehrmanagement/scripts/backup.sh
+```
+
+### Schritt 2: Anwendung aktualisieren
+
+```bash
+sudo bash /var/www/feuerwehrmanagement/scripts/update.sh /pfad/zum/projekt
+```
+
+### Schritt 3: Prüfen
+
+```bash
+pm2 status feuerwehr-backend
+curl -s http://localhost/api/health   # {"status":"ok",...}
+sudo bash /var/www/feuerwehrmanagement/scripts/backup.sh   # neues backup.sh läuft durch
+```
+
+Im Browser (Strg+F5):
+
+1. Im Dialog „Über diese Anwendung“ steht Version 1.4.2.
+2. Bestand öffnen, dann Einstellungen → Lager und zurück: keine weiße Seite.
+3. Einen Einsatzbericht erzeugen (prüft LibreOffice und die Vorlagen).
+
+### Rollback auf 1.4.1
+
+Kein Datenbank-Restore nötig (kein Schemawechsel): `update.sh` mit dem 1.4.1-Quellcode
+ausführen.
 
 ---
 

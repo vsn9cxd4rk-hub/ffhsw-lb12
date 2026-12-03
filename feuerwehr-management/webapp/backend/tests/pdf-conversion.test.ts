@@ -38,7 +38,8 @@ describe('PDF-Konvertierung ohne Shell', () => {
     expect(pdf).toBe(input.replace(/\.docx$/, '.pdf'));
     const conversion = calls.find((c) => c.args.includes('--convert-to'));
     expect(conversion).toBeDefined();
-    expect(conversion!.args).toEqual(['--headless', '--convert-to', 'pdf', '--outdir', dir, input]);
+    expect(conversion!.args[0]).toMatch(/^-env:UserInstallation=file:\/\//);
+    expect(conversion!.args.slice(1)).toEqual(['--headless', '--convert-to', 'pdf', '--outdir', dir, input]);
     expect(fs.existsSync(path.join(process.cwd(), 'pwned'))).toBe(false);
     fs.rmSync(dir, { recursive: true, force: true });
   });

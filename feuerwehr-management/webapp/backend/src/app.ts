@@ -26,14 +26,17 @@ app.use(helmet({
 }));
 
 // CORS
-const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:3000').split(',').map(s => s.trim());
+const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:3000')
+  .split(',')
+  .map(s => s.trim())
+  .filter(s => s && s !== '*');
 app.use(cors({
   origin: (origin, callback) => {
     // Allow requests with no origin (same-origin via nginx proxy, server-to-server, mobile apps)
     if (!origin) return callback(null, true);
-    // Allow configured origins
-    if (allowedOrigins.includes(origin) || allowedOrigins.includes('*')) return callback(null, true);
-    callback(new Error('Not allowed by CORS'));
+    // Only allow explicitly configured origins (never reflect wildcard '*' with credentials: true)
+    if (allowedOrigins.includes(origin)) return callback(null, true);
+    callback(null, false);
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],

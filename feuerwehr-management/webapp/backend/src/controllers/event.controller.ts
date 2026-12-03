@@ -6,13 +6,14 @@ import { convertDates } from '../utils/dates';
 import { pickWritable } from '../utils/body';
 import { recordUploadDir, removeUpload, sendUpload, toStoredPath } from '../utils/files';
 import { createUpload, discardUpload } from '../utils/upload';
+import { param } from '../utils/params';
 
 const EVENT_DATE_FIELDS = ['date'];
 const FIREWATCH_DATE_FIELDS = ['date'];
 const CATEGORY_UEBUNG = 5;
 
 export const eventDocUpload = createUpload({
-  destination: (req) => recordUploadDir('events', req.params.id),
+  destination: (req) => recordUploadDir('events', param(req, 'id')),
   kinds: ['pdf', 'doc', 'docx'],
   rejectMessage: 'Nur PDF- und Word-Dateien sind erlaubt',
 });
@@ -41,7 +42,7 @@ export async function getEvents(req: Request, res: Response): Promise<void> {
 
     sendPaginated(res, events, total, page, limit);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -50,13 +51,13 @@ export async function createEvent(req: Request, res: Response): Promise<void> {
     const event = await prisma.event.create({ data: convertDates(pickWritable('Event', req.body), EVENT_DATE_FIELDS) as any });
     sendSuccess(res, event, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function getEvent(req: Request, res: Response): Promise<void> {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(param(req, 'id'));
     const event = await prisma.event.findUnique({
       where: { id },
       include: {
@@ -70,35 +71,34 @@ export async function getEvent(req: Request, res: Response): Promise<void> {
     if (!event) { sendError(res, 'Veranstaltung nicht gefunden', 404); return; }
     sendSuccess(res, event);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function updateEvent(req: Request, res: Response): Promise<void> {
   try {
     const event = await prisma.event.update({
-      where: { id: parseInt(req.params.id) },
+      where: { id: parseInt(param(req, 'id')) },
       data: convertDates(pickWritable('Event', req.body), EVENT_DATE_FIELDS) as any,
     });
     sendSuccess(res, event);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function deleteEvent(req: Request, res: Response): Promise<void> {
-  try {
-    await prisma.event.delete({ where: { id: parseInt(req.params.id) } });
-    sendSuccess(res, { message: 'Veranstaltung gelöscht' });
-  } catch (err) {
-    sendError(res, (err as Error).message);
-  }
+  const id = parseInt(param(req, 'id'));
+  const docs = await prisma.eventDocument.findMany({ where: { eventId: id }, select: { filePath: true } });
+  await prisma.event.delete({ where: { id } });
+  for (const doc of docs) removeUpload(doc.filePath);
+  sendSuccess(res, { message: 'Veranstaltung gelöscht' });
 }
 
 // Attendance
 export async function getAttendance(req: Request, res: Response): Promise<void> {
   try {
-    const eventId = parseInt(req.params.id);
+    const eventId = parseInt(param(req, 'id'));
     const event = await prisma.event.findUnique({ where: { id: eventId } });
     if (!event) { sendError(res, 'Veranstaltung nicht gefunden', 404); return; }
 
@@ -130,13 +130,13 @@ export async function getAttendance(req: Request, res: Response): Promise<void> 
 
     sendSuccess(res, { event, year, members: result });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function updateAttendance(req: Request, res: Response): Promise<void> {
   try {
-    const eventId = parseInt(req.params.id);
+    const eventId = parseInt(param(req, 'id'));
     const event = await prisma.event.findUnique({ where: { id: eventId } });
     if (!event) { sendError(res, 'Veranstaltung nicht gefunden', 404); return; }
 
@@ -162,7 +162,7 @@ export async function updateAttendance(req: Request, res: Response): Promise<voi
 
     sendSuccess(res, { message: `${records.length} Anwesenheitseinträge gespeichert` });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -181,7 +181,7 @@ export async function getFireWatches(req: Request, res: Response): Promise<void>
     ]);
     sendPaginated(res, watches, total, page, limit);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -190,38 +190,38 @@ export async function createFireWatch(req: Request, res: Response): Promise<void
     const fw = await prisma.fireWatch.create({ data: convertDates(pickWritable('FireWatch', req.body), FIREWATCH_DATE_FIELDS) as any });
     sendSuccess(res, fw, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function getFireWatch(req: Request, res: Response): Promise<void> {
   try {
-    const fw = await prisma.fireWatch.findUnique({ where: { id: parseInt(req.params.id) } });
+    const fw = await prisma.fireWatch.findUnique({ where: { id: parseInt(param(req, 'id')) } });
     if (!fw) { sendError(res, 'Brandsicherheitswache nicht gefunden', 404); return; }
     sendSuccess(res, fw);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function updateFireWatch(req: Request, res: Response): Promise<void> {
   try {
     const fw = await prisma.fireWatch.update({
-      where: { id: parseInt(req.params.id) },
+      where: { id: parseInt(param(req, 'id')) },
       data: convertDates(pickWritable('FireWatch', req.body), FIREWATCH_DATE_FIELDS) as any,
     });
     sendSuccess(res, fw);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function deleteFireWatch(req: Request, res: Response): Promise<void> {
   try {
-    await prisma.fireWatch.delete({ where: { id: parseInt(req.params.id) } });
+    await prisma.fireWatch.delete({ where: { id: parseInt(param(req, 'id')) } });
     sendSuccess(res, { message: 'Brandsicherheitswache gelöscht' });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -229,19 +229,19 @@ export async function deleteFireWatch(req: Request, res: Response): Promise<void
 export async function getEventDocuments(req: Request, res: Response): Promise<void> {
   try {
     const docs = await prisma.eventDocument.findMany({
-      where: { eventId: parseInt(req.params.id) },
+      where: { eventId: parseInt(param(req, 'id')) },
       orderBy: { createdAt: 'desc' },
     });
     sendSuccess(res, docs);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
 export async function uploadEventDocument(req: Request, res: Response): Promise<void> {
   try {
     if (!req.file) { sendError(res, 'Keine Datei hochgeladen', 400); return; }
-    const eventId = parseInt(req.params.id);
+    const eventId = parseInt(param(req, 'id'));
     if (!(await prisma.event.findUnique({ where: { id: eventId }, select: { id: true } }))) {
       discardUpload(req.file);
       sendError(res, 'Veranstaltung nicht gefunden', 404);
@@ -259,28 +259,23 @@ export async function uploadEventDocument(req: Request, res: Response): Promise<
     });
     sendSuccess(res, doc, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    discardUpload(req.file);
+    throw err;
   }
 }
 
 export async function downloadEventDocument(req: Request, res: Response): Promise<void> {
-  try {
-    const doc = await prisma.eventDocument.findUnique({ where: { id: parseInt(req.params.docId) } });
-    if (!doc) { sendError(res, 'Dokument nicht gefunden', 404); return; }
-    sendUpload(res, doc.filePath, doc.fileName, doc.mimeType);
-  } catch (err) {
-    sendError(res, (err as Error).message);
-  }
+  const eventId = parseInt(param(req, 'id'));
+  const doc = await prisma.eventDocument.findFirst({ where: { id: parseInt(param(req, 'docId')), eventId } });
+  if (!doc) { sendError(res, 'Dokument nicht gefunden', 404); return; }
+  sendUpload(res, doc.filePath, doc.fileName, doc.mimeType);
 }
 
 export async function deleteEventDocument(req: Request, res: Response): Promise<void> {
-  try {
-    const doc = await prisma.eventDocument.findUnique({ where: { id: parseInt(req.params.docId) } });
-    if (!doc) { sendError(res, 'Dokument nicht gefunden', 404); return; }
-    removeUpload(doc.filePath);
-    await prisma.eventDocument.delete({ where: { id: doc.id } });
-    sendSuccess(res, { message: 'Dokument gelöscht' });
-  } catch (err) {
-    sendError(res, (err as Error).message);
-  }
+  const eventId = parseInt(param(req, 'id'));
+  const doc = await prisma.eventDocument.findFirst({ where: { id: parseInt(param(req, 'docId')), eventId } });
+  if (!doc) { sendError(res, 'Dokument nicht gefunden', 404); return; }
+  removeUpload(doc.filePath);
+  await prisma.eventDocument.delete({ where: { id: doc.id } });
+  sendSuccess(res, { message: 'Dokument gelöscht' });
 }

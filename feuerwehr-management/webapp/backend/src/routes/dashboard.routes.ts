@@ -1,10 +1,10 @@
-import { Router } from 'express';
+import { createRouter } from '../utils/router';
 import { authenticate } from '../middleware/auth.middleware';
 import { requirePermission } from '../middleware/permission.middleware';
 import { BIT_OPERATIONS } from '../config/permissionBits';
 import { getDashboardStats, getStatistics, getNotifications } from '../controllers/dashboard.controller';
 
-const router = Router();
+const router = createRouter();
 router.use(authenticate);
 
 router.get('/stats', getDashboardStats);

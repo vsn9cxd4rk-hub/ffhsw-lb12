@@ -25,11 +25,10 @@ export function WarehouseSettings() {
   const [description, setDescription] = useState('');
   const [error, setError] = useState('');
 
-  const { data: warehousesRes, isLoading } = useQuery({
+  const { data: warehouses = [], isLoading } = useQuery({
     queryKey: ['warehouses'],
-    queryFn: () => warehouseApi.getAll(),
+    queryFn: () => warehouseApi.getAll().then((r) => r.data.data),
   });
-  const warehouses: Warehouse[] = warehousesRes?.data?.data || [];
 
   const fixedWarehouses = warehouses.filter(w => !w.vehicleId);
   const vehicleWarehouses = warehouses.filter(w => w.vehicleId);

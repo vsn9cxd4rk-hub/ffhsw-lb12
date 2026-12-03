@@ -46,7 +46,7 @@ export async function getUsers(req: Request, res: Response): Promise<void> {
 
     sendPaginated(res, users, total, page, limit);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -89,7 +89,7 @@ export async function createUser(req: Request, res: Response): Promise<void> {
 
     sendSuccess(res, user, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -108,7 +108,7 @@ export async function getUser(req: Request, res: Response): Promise<void> {
     if (!user) { sendError(res, 'Benutzer nicht gefunden', 404); return; }
     sendSuccess(res, user);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -163,7 +163,7 @@ export async function updateUser(req: Request, res: Response): Promise<void> {
 
     sendSuccess(res, user);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -177,7 +177,7 @@ export async function deleteUser(req: Request, res: Response): Promise<void> {
     await prisma.user.delete({ where: { id } });
     sendSuccess(res, { message: 'Benutzer gelöscht' });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -187,7 +187,7 @@ export async function getPermissionGroups(_req: Request, res: Response): Promise
     const groups = await prisma.permissionGroup.findMany({ orderBy: { name: 'asc' } });
     sendSuccess(res, groups);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -196,7 +196,7 @@ export async function createPermissionGroup(req: Request, res: Response): Promis
     const group = await prisma.permissionGroup.create({ data: pickWritable('PermissionGroup', req.body) as any });
     sendSuccess(res, group, 201);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -206,7 +206,7 @@ export async function updatePermissionGroup(req: Request, res: Response): Promis
     const group = await prisma.permissionGroup.update({ where: { id }, data: pickWritable('PermissionGroup', req.body) });
     sendSuccess(res, group);
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }
 
@@ -216,6 +216,6 @@ export async function deletePermissionGroup(req: Request, res: Response): Promis
     await prisma.permissionGroup.delete({ where: { id } });
     sendSuccess(res, { message: 'Gruppe gelöscht' });
   } catch (err) {
-    sendError(res, (err as Error).message);
+    throw err;
   }
 }

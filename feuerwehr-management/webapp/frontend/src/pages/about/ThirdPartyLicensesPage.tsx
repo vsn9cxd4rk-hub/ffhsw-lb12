@@ -12,7 +12,7 @@ interface Library {
   via?: string;
 }
 
-// Versions as installed via package-lock.json (Release 1.4.1). Keep in sync when
+// Versions as installed via package-lock.json (Release 1.4.2). Keep in sync when
 // updating dependencies; build tools are listed because they ship code into the bundle.
 const libraries: Library[] = [
   // Frontend

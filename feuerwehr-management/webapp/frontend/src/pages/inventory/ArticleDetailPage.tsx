@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeftIcon, PlusIcon, TrashIcon, ArrowDownTrayIcon, ClipboardDocumentCheckIcon } from '@heroicons/react/24/outline';
@@ -158,6 +158,7 @@ function StammdatenTab({ article }: { article: Article }) {
 
 function DokumenteTab({ articleId }: { articleId: number }) {
   const queryClient = useQueryClient();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { data: docsRes, isLoading } = useQuery({
     queryKey: ['article-documents', articleId],
     queryFn: () => client.get<{ data: ArticleDocument[] }>(`/inventory/articles/${articleId}/documents`).then(r => r.data.data),
@@ -182,17 +183,27 @@ function DokumenteTab({ articleId }: { articleId: number }) {
     const url = window.URL.createObjectURL(new Blob([res.data]));
     const a = document.createElement('a');
     a.href = url; a.download = fileName; a.click();
-    window.URL.revokeObjectURL(url);
+    setTimeout(() => window.URL.revokeObjectURL(url), 1000);
   };
 
   return (
     <div className="space-y-4">
       <div className="flex justify-between items-center">
         <h3 className="text-sm font-medium text-gray-700">PDF-Anhänge</h3>
-        <label className="cursor-pointer">
-          <input type="file" accept=".pdf" className="hidden" onChange={(e) => { if (e.target.files?.[0]) uploadMut.mutate(e.target.files[0]); }} />
-          <Button variant="primary" size="sm" icon={<PlusIcon />} loading={uploadMut.isPending} onClick={() => {}}>Hochladen</Button>
-        </label>
+        <div>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".pdf"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) uploadMut.mutate(file);
+              e.target.value = '';
+            }}
+          />
+          <Button variant="primary" size="sm" icon={<PlusIcon />} loading={uploadMut.isPending} onClick={() => fileInputRef.current?.click()}>Hochladen</Button>
+        </div>
       </div>
       <div className="bg-white rounded-lg border border-gray-200">
         <Table
@@ -297,11 +308,10 @@ function PruefintervalleTab({ articleId }: { articleId: number }) {
     queryFn: () => client.get<{ data: ArticleInspectionSchedule[] }>(`/inventory/articles/${articleId}/schedules`).then(r => r.data.data),
   });
 
-  const { data: typesRes } = useQuery({
+  const { data: types = [] } = useQuery({
     queryKey: ['inspection-types'],
-    queryFn: () => settingsApi.getInspectionTypes(),
+    queryFn: () => settingsApi.getInspectionTypes().then((r) => r.data.data),
   });
-  const types: InspectionType[] = typesRes?.data?.data || [];
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['article-schedules', articleId] });
 

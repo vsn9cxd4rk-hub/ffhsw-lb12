@@ -5,7 +5,9 @@ import { authHeader } from './setup';
 import { prisma } from '../src/config/database';
 import { templateState } from './templates';
 
-describe('Brandsicherheitswache (Veranstaltung Kategorie BSW)', () => {
+// Generating documents starts LibreOffice; a cold start under load easily exceeds the global
+// 15 s, so these tests get the time convertToPdf itself allows (60 s)
+describe('Brandsicherheitswache (Veranstaltung Kategorie BSW)', { timeout: 60_000 }, () => {
   let eventId: number;
 
   beforeAll(async () => {
