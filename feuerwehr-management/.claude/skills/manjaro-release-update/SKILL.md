@@ -56,9 +56,16 @@ Die letzte Ausgabezeile beginnt immer mit `RESULT:`:
 
 1. Prüfen, ob sudo ohne Passwort geht: `sudo -n true 2>/dev/null && echo sudo-ok`
    (per SSH: `ssh <host> 'sudo -n true 2>/dev/null && echo sudo-ok'`).
-2. **Geht es:** Claude führt die Befehle selbst aus (das Update nur nach OK, siehe Schritt 5).
-3. **Geht es nicht:** Claude nennt dem Nutzer den **vollständigen Befehl** für ein **zweites
-   Terminal** auf dem Server, immer mit `2>&1 | tee` in eine Log-Datei, z.B.
+2. **Geht es:** Claude führt die Befehle selbst aus (das Update nur nach OK, siehe Schritt 5) und
+   leitet die Ausgabe trotzdem mit `2>&1 | tee ~/fwm-release/<check|update>.log` in eine Datei.
+3. **Geht es nicht, aber der Server hat den globalen sudo-Zeitstempel** (empfohlene Einrichtung,
+   siehe unten; auf dem Backup-System seit 12/2026): Claude bittet den Nutzer, in einem zweiten
+   Terminal `sudo -v` einzugeben, und prüft danach erneut mit Schritt 1. Die Anmeldung gilt
+   15 Minuten für alle Terminals von `lb12admin`; jeder sudo-Aufruf verlängert sie.
+   - Ein laufendes Update braucht danach kein gültiges sudo mehr: Geprüft wird nur beim Start.
+     Check und Update deshalb zügig nacheinander starten, sonst erneut `sudo -v`.
+4. **Geht es auch dann nicht:** Claude nennt dem Nutzer den **vollständigen Befehl** für das
+   **zweite Terminal**, immer mit `2>&1 | tee` in eine Log-Datei, z.B.
    ```bash
    sudo bash ~/fwm-release/apply-release.sh ~/fwm-release/<paket>.tar.gz --check 2>&1 | tee ~/fwm-release/check.log
    ```
@@ -66,9 +73,19 @@ Die letzte Ausgabezeile beginnt immer mit `RESULT:`:
    (`sed 's/\x1b\[[0-9;]*m//g' ~/fwm-release/check.log`, entfernt die Farbcodes) und wertet sie aus.
    - **Nicht** über `!` im Claude-Prompt: Dort hat sudo kein Terminal und bricht mit „Zum Lesen
      des Passworts ist ein Terminal erforderlich“ ab (auf dem Backup-System 12/2026 getestet).
-   - Ein `sudo -v` im zweiten Terminal hilft Claude nicht: Der sudo-Zeitstempel gilt nur für
-     dieses Terminal.
-4. Keine sudoers-Regeln anlegen oder ändern, um das Passwort zu umgehen.
+5. Keine sudoers-Regeln anlegen oder ändern, um das Passwort zu umgehen. Fragt der Nutzer danach,
+   die Einrichtung erklären; er führt sie selbst aus:
+   - `sudo visudo -f /etc/sudoers.d/90-lb12admin` mit
+     `Defaults:lb12admin timestamp_type=global, timestamp_timeout=15`. Ohne diese Zeile gilt
+     ein `sudo -v` nur im Terminal, in dem es eingegeben wurde, und hilft Claude nicht.
+   - Der Name `90-…` ist nötig: Manjaro hat `%wheel ALL=(ALL) ALL` in `10-installer`, bei
+     mehreren passenden Einträgen gilt der zuletzt gelesene.
+   - Danach `sudo visudo -c` (muss „parsed OK“ melden). Beim Einrichten ein Terminal mit
+     `sudo -i` offen lassen. Rückgängig: `sudo rm /etc/sudoers.d/90-lb12admin`.
+   - Davon abraten: `NOPASSWD: ALL` (dauerhaft root für jeden Prozess von `lb12admin`, auch für
+     Claude) und Regeln nur für `apply-release.sh`. Die bringen kaum Schutz, weil das Skript
+     die `update.sh` aus dem Paket als root ausführt. Auf dem Produktivsystem höchstens den
+     globalen Zeitstempel.
 
 ## Ablauf
 
@@ -206,8 +223,11 @@ sudo bash ~/fwm-release/apply-release.sh ~/fwm-release/<paket>.tar.gz --yes
 ssh -t <host> 'sudo bash ~/fwm-release/apply-release.sh ~/fwm-release/<paket>.tar.gz --yes'
 ```
 
-- Führt Claude den Befehl selbst aus: im Hintergrund starten (`run_in_background`), weil er
-  länger als 10 Minuten dauern kann, und auf die Benachrichtigung warten.
+- Führt Claude den Befehl selbst aus: direkt davor `sudo -n true` prüfen (beim globalen
+  Zeitstempel ggf. den Nutzer um ein neues `sudo -v` bitten), dann mit `sudo -n` und
+  `2>&1 | tee ~/fwm-release/update.log` im Hintergrund starten (`run_in_background`), weil er
+  länger als 10 Minuten dauern kann, und auf die Benachrichtigung warten. `sudo -n` bricht ab,
+  statt im Hintergrund auf ein Passwort zu warten.
 - Führt der Nutzer ihn im zweiten Terminal aus: mit `2>&1 | tee ~/fwm-release/update.log`.
   Dazu der Hinweis, dass es 10–20 Minuten dauert und das Terminal bzw. die SSH-Verbindung so
   lange offen bleiben muss. Danach liest Claude `update.log`; die letzte Zeile ist `RESULT:`.
