@@ -15,8 +15,11 @@ Die eigentliche Arbeit macht `apply-release.sh` (liegt neben dieser Datei). Es
   (JWT-Secret ≥ 32 Zeichen, `NODE_ENV`, `DATABASE_URL`), LibreOffice, `backup.sh`, 2 GB frei,
 - verweigert gleiche oder ältere Versionen ohne `--allow-same` / `--allow-downgrade`,
 - entpackt nach `/opt/feuerwehr-releases/<paket>` (die letzten drei bleiben für Rollbacks),
-- installiert **`update.sh` aus dem Paket** (ein älteres Skript passt nicht zu neuen
-  Prisma-Versionen, z.B. bricht das 1.4.x-Skript mit 1.5.0 ab),
+- installiert **`update.sh`, `backup.sh` und `restore.sh` aus dem Paket** (alte Fassungen bleiben
+  als `scripts/*.vor-v<version>`). Ältere Skripte passen nicht: Das 1.4.x-`update.sh` bricht mit
+  Prisma 7 ab, das 1.4.x-`backup.sh` nutzt ein fest eingetragenes DB-Passwort,
+- legt **selbst ein Backup** an und bricht ab, wenn das fehlschlägt. `update.sh` ruft
+  `backup.sh && …` auf und liefe trotz `set -e` ohne Backup weiter,
 - führt `update.sh` aus: Pre-Update-Backup, `npm ci`, Builds, SQL-Migrationen, pm2-Reload,
 - prüft danach installierte Version, Health-Check, pm2, nginx und listet die Datenmigrationen.
 
@@ -54,13 +57,17 @@ Die letzte Ausgabezeile beginnt immer mit `RESULT:`:
 1. Prüfen, ob sudo ohne Passwort geht: `sudo -n true 2>/dev/null && echo sudo-ok`
    (per SSH: `ssh <host> 'sudo -n true 2>/dev/null && echo sudo-ok'`).
 2. **Geht es:** Claude führt die Befehle selbst aus (das Update nur nach OK, siehe Schritt 5).
-3. **Geht es nicht:** Claude nennt dem Nutzer den **vollständigen Befehl** und bittet, ihn mit
-   vorangestelltem `!` einzugeben, z.B.
-   `! sudo bash ~/fwm-release/apply-release.sh ~/fwm-release/<paket>.tar.gz --check`.
-   Die Ausgabe landet im Gespräch, Claude wertet sie aus.
-   - Klappt die Passwortabfrage über `!` nicht, den Befehl in einem zweiten Terminal ausführen
-     lassen, mit `2>&1 | tee ~/fwm-release/<check|update>.log` am Ende; danach liest Claude
-     die Log-Datei.
+3. **Geht es nicht:** Claude nennt dem Nutzer den **vollständigen Befehl** für ein **zweites
+   Terminal** auf dem Server, immer mit `2>&1 | tee` in eine Log-Datei, z.B.
+   ```bash
+   sudo bash ~/fwm-release/apply-release.sh ~/fwm-release/<paket>.tar.gz --check 2>&1 | tee ~/fwm-release/check.log
+   ```
+   Der Nutzer meldet sich, wenn es durch ist; Claude liest die Log-Datei
+   (`sed 's/\x1b\[[0-9;]*m//g' ~/fwm-release/check.log`, entfernt die Farbcodes) und wertet sie aus.
+   - **Nicht** über `!` im Claude-Prompt: Dort hat sudo kein Terminal und bricht mit „Zum Lesen
+     des Passworts ist ein Terminal erforderlich“ ab (auf dem Backup-System 12/2026 getestet).
+   - Ein `sudo -v` im zweiten Terminal hilft Claude nicht: Der sudo-Zeitstempel gilt nur für
+     dieses Terminal.
 4. Keine sudoers-Regeln anlegen oder ändern, um das Passwort zu umgehen.
 
 ## Ablauf
@@ -71,6 +78,19 @@ Die letzte Ausgabezeile beginnt immer mit `RESULT:`:
   Browser prüfen, dann das Produktivsystem.
 - **Paket:** Pfad zum `.tar.gz`. Pakete nie selbst neu bauen, ohne dass der Nutzer es will.
   - Im Repo: meist `feuerwehr-management/releases/feuerwehr-management-system_v<version>.tar.gz`.
+  - **Bauen auf Wunsch** (z.B. „Release von support/1.5.0“): `create-release.sh` packt immer
+    `HEAD` des Checkouts, in dem es liegt. Deshalb nicht den aktuellen Branch wechseln, sondern
+    einen Worktree vom Remote-Stand anlegen, die Version kommt aus dessen `backend/package.json`:
+    ```bash
+    cd <repo-root>; git fetch origin
+    git show origin/support/1.5.0:feuerwehr-management/webapp/backend/package.json | grep -m1 '"version"'
+    WT=<scratchpad>/wt-release; git worktree add --detach "$WT" origin/support/1.5.0
+    "$WT/feuerwehr-management/create-release.sh"
+    mkdir -p ~/fwm-release && cp "$WT"/feuerwehr-management/releases/*.tar.gz ~/fwm-release/
+    git worktree remove "$WT"
+    ```
+    Nennt der Nutzer eine Version, die es nicht gibt (z.B. „10.5.1“), die Version auf dem
+    Branch nennen und weitermachen, wenn es offensichtlich ein Tippfehler ist.
   - Auf dem Server suchen (ohne sudo):
     ```bash
     find ~ /tmp /media /run/media -maxdepth 4 -name 'feuerwehr-management-system_v*.tar.gz' -printf '%TY-%Tm-%Td %p\n' 2>/dev/null | sort
@@ -80,6 +100,42 @@ Die letzte Ausgabezeile beginnt immer mit `RESULT:`:
     `scp feuerwehr-management/releases/<paket>.tar.gz <host>:fwm-release/` oder per USB-Stick.
 - **Installierte Version** (ohne sudo):
   `grep -m1 '"version"' /var/www/feuerwehrmanagement/backend/package.json`
+  (maßgeblich ist `backend/`; ältere Installationen haben direkt unter
+  `/var/www/feuerwehrmanagement` noch Reste wie `src/` und `package.json`, die ignorieren).
+- **Zustand ohne sudo** erfassen: `pm2 ls` (der Prozess läuft unter `lb12admin`, nicht root),
+  `curl -s http://127.0.0.1:3001/api/health`, `node -v`, `which soffice`.
+
+### Backup-System: nächtlicher Restore
+
+Auf dem Backup-System spielt `restore-auto.sh` jede Nacht (ca. 04:30) das neueste
+`backups/daily/*.tar.gz` vom Produktivsystem ein: Datenbank, Uploads und **`backend/.env`**.
+Wird das Backup-System vor dem Produktivsystem aktualisiert, läuft die neue Version danach mit
+einem Dump der alten Version. Vorher prüfen:
+```bash
+for f in $(tar -tzf "$PKG" | grep 'deploy/migrate-'); do echo "== $f"; tar -xOzf "$PKG" "$f" | grep -iE '^\s*(ALTER|CREATE|DROP)'; done
+```
+- Nur `CREATE TABLE IF NOT EXISTS` (z.B. 1.4 → 1.5: `s2_*`): unkritisch. Der Dump ersetzt nur
+  die alten Tabellen, die neuen bleiben, Datenmigrationen (z.B. br6) laufen beim Neustart erneut.
+- `ALTER`/`DROP` an bestehenden Tabellen: Der Restore macht die Schemaänderung jede Nacht
+  rückgängig und das Backend kann ausfallen. Dem Nutzer sagen; Produktivsystem zeitnah
+  nachziehen oder den Restore-Cron bis dahin aussetzen (nur mit OK).
+- Ändert die neue Version die `.env`, überschreibt der Restore das mit der alten `.env` vom
+  Produktivsystem.
+
+**Aufbewahrung:** `backup.sh` löscht in `backups/daily` alles, was älter als 30 Tage ist. Auf
+dem Backup-System liegen dort die übertragenen Produktiv-Backups, oft weit älter (12/2026: 113
+von 144, die das Produktivsystem selbst nicht mehr hat). Jedes Update ruft `backup.sh` zweimal
+auf (`apply-release.sh` und `update.sh`). Vorher zählen:
+```bash
+find /var/www/feuerwehrmanagement/backups/daily -name 'feuerwehr_*.tar.gz' -mtime +30 | wc -l
+```
+Ist die Zahl größer als 0, den Nutzer fragen. Empfehlung: als `lb12admin` (ohne sudo) nach
+`backups/archiv` verschieben, das `backup.sh` nicht anfasst:
+```bash
+B=/var/www/feuerwehrmanagement/backups; mkdir -p $B/archiv
+find $B/daily -maxdepth 1 -name 'feuerwehr_*.tar.gz' -mtime +30 -exec mv -n {} $B/archiv/ \;
+```
+Am 06.12.2026 wurde so archiviert. Bei jedem weiteren Update auf dem Backup-System erneut prüfen.
 
 ### 2. Paket lesen, bevor etwas auf den Server geht
 
@@ -98,7 +154,10 @@ Dem Nutzer knapp zusammenfassen:
   - neue Berechtigungen, die in den Gruppen freigeschaltet werden müssen.
 
 Manuelle Schritte am Server nur mit ausdrücklicher Zustimmung ausführen. Die `.env` nie
-ausgeben: höchstens Längen prüfen oder `grep -c` verwenden.
+ausgeben: höchstens Längen prüfen oder `grep -c` verwenden. Das gilt auch für `backup.sh`,
+`restore.sh` und `restore-auto.sh` bis 1.5.0: Sie enthalten das DB-Passwort im Klartext. Nicht
+mit `cat` oder breitem `grep` (z.B. nach `DB_PASS`) ausgeben, nur gezielt nach Zeilen ohne
+Zugangsdaten suchen.
 
 ### 3. Arbeitsordner vorbereiten
 
@@ -123,7 +182,8 @@ sudo bash ~/fwm-release/apply-release.sh ~/fwm-release/<paket>.tar.gz --check
 ssh -t <host> 'sudo bash ~/fwm-release/apply-release.sh ~/fwm-release/<paket>.tar.gz --check'
 ```
 
-Ohne sudo-Rechte für Claude (Abschnitt „sudo“) gibt der Nutzer den Befehl mit `!` ein.
+Ohne sudo-Rechte für Claude (Abschnitt „sudo“) führt der Nutzer den Befehl im zweiten Terminal
+mit `2>&1 | tee ~/fwm-release/check.log` aus.
 
 - Bei `PRECHECK_FAILED` die `[FEHLER]`-Zeilen erklären und die Abhilfe nennen, die das Skript
   angibt (z.B. `sudo pacman -Syu nodejs npm`). Systempakete nur nach Rückfrage installieren.
@@ -148,8 +208,9 @@ ssh -t <host> 'sudo bash ~/fwm-release/apply-release.sh ~/fwm-release/<paket>.ta
 
 - Führt Claude den Befehl selbst aus: im Hintergrund starten (`run_in_background`), weil er
   länger als 10 Minuten dauern kann, und auf die Benachrichtigung warten.
-- Führt der Nutzer ihn mit `!` aus: Hinweis, dass die Eingabe bis zum Ende blockiert
-  (10–20 Minuten) und die Verbindung (SSH, Terminal) so lange offen bleiben muss.
+- Führt der Nutzer ihn im zweiten Terminal aus: mit `2>&1 | tee ~/fwm-release/update.log`.
+  Dazu der Hinweis, dass es 10–20 Minuten dauert und das Terminal bzw. die SSH-Verbindung so
+  lange offen bleiben muss. Danach liest Claude `update.log`; die letzte Zeile ist `RESULT:`.
 - Nach einem Abbruch die gleiche Version erneut einspielen: `--allow-same`.
   - Das ist sicher: Die SQL-Migrationen sind idempotent, und Datenmigrationen laufen nur einmal.
 
@@ -175,6 +236,7 @@ blind wiederholen. Typische Ursachen:
 | `npm ci` … Netzwerkfehler | Registry nicht erreichbar; später `--allow-same` |
 | `Script input, only 1 must be provided` | altes `update.sh` lief; kann mit `apply-release.sh` nicht passieren, sonst Skript aus dem Paket kopieren |
 | SQL-Fehler bei `prisma db execute` | Migration und Datenbankstand prüfen, Ausgabe dem Nutzer zeigen; nicht von Hand ins Schema eingreifen ohne OK |
+| `ABORTED` nach `MySQL-Dump fehlgeschlagen` (Backup vor dem Update) | Nichts aktualisiert. `backup.sh` verschluckt den Fehler (`2>/dev/null`). Mit den Werten aus `DATABASE_URL` von Hand testen, Passwort nur über `MYSQL_PWD` und nie ausgeben: `mysqldump --no-data … >/dev/null`. Ursache 12/2026 auf dem Backup-System: das 1.4.x-`backup.sh` nutzte ein fest eingetragenes Passwort statt dem aus `DATABASE_URL`. `apply-release.sh` installiert seitdem `backup.sh`/`restore.sh` aus dem Paket vor dem Backup |
 | `JWT_ACCESS_SECRET ist …` im pm2-Log | `.env` korrigieren (UPDATE-MANJARO.md, 1.4.0 Schritt 3), dann `pm2 reload feuerwehr-backend` |
 
 **`VERIFY_FAILED`:** Ausgeben lassen:
@@ -194,6 +256,19 @@ Datenbank-Restore nötig ist. Bei 1.5.0 → 1.4.1 ist keiner nötig, bei 1.4.0 �
 sudo bash /var/www/feuerwehrmanagement/scripts/restore.sh
 # Programmstand: altes Paket einspielen; apply-release.sh nimmt dessen update.sh
 sudo bash ~/fwm-release/apply-release.sh ~/fwm-release/<altes-paket>.tar.gz --yes --allow-downgrade
+```
+
+## Änderungen an `apply-release.sh`
+
+Das Skript läuft mit `set -o pipefail`. Keine `echo "$VAR" | grep -q …`- oder
+`cmd | grep -q …`-Bedingungen verwenden: `grep -q` endet beim ersten Treffer, der Schreiber
+stirbt an SIGPIPE (141), und die Pipeline gilt als fehlgeschlagen. Ab ca. 40 KB Eingabe
+passiert das zuverlässig. So hatte die Vollständigkeitsprüfung gültige 1.5.1-Pakete
+abgelehnt, und die Prüfung auf fremde Pfade war wirkungslos. Stattdessen `grep -q … <<<"$VAR"`
+oder das Ergebnis in eine Variable lesen. Nach Änderungen ohne root testen:
+```bash
+sed 's/^\[\[ \$EUID -ne 0 \]\].*$/:/' apply-release.sh > <scratchpad>/noroot.sh
+bash <scratchpad>/noroot.sh <paket>.tar.gz --check   # pm2-Status zeigt ohne root 'unknown'
 ```
 
 ## Regeln
