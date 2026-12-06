@@ -75,11 +75,23 @@ echo ""
 # --------------------------------------------------------------------------
 # Pre-Update-Backup
 # --------------------------------------------------------------------------
+# backup.sh aus dem neuen Quellcode bevorzugen: Es liest die Zugangsdaten nur aus DATABASE_URL
+# und passt damit zu jeder Installation; das installierte kann veraltet sein (bis 1.5.1 mit fest
+# eingetragenem Passwort). Schlägt das Backup fehl, wird abgebrochen, bevor sich etwas ändert.
+# Bis 1.5.1 lief das Update hier weiter ("backup.sh && success" bricht unter set -e nicht ab).
 info "Pre-Update-Backup wird erstellt..."
-if [[ -f "${APP_DIR}/scripts/backup.sh" ]]; then
-  bash "${APP_DIR}/scripts/backup.sh" && success "Pre-Update-Backup erstellt"
+BACKUP_SCRIPT="${SOURCE_DIR}/deploy/scripts/backup.sh"
+[[ -f "$BACKUP_SCRIPT" ]] || BACKUP_SCRIPT="${APP_DIR}/scripts/backup.sh"
+if [[ -f "$BACKUP_SCRIPT" ]]; then
+  if bash "$BACKUP_SCRIPT"; then
+    success "Pre-Update-Backup erstellt"
+  else
+    error "Pre-Update-Backup fehlgeschlagen - Update abgebrochen, es wurde nichts geändert"
+  fi
+elif [[ "${SKIP_BACKUP:-}" == "1" ]]; then
+  warning "Kein backup.sh gefunden, Backup übersprungen (SKIP_BACKUP=1)"
 else
-  warning "Backup-Skript nicht gefunden, überspringe Backup"
+  error "Kein backup.sh gefunden - ohne Backup kein Update (bewusst ohne Backup: SKIP_BACKUP=1)"
 fi
 
 # --------------------------------------------------------------------------
@@ -160,6 +172,19 @@ if [[ -d "${SOURCE_DIR}/deploy" ]]; then
   done
   chown "${APP_USER}:${APP_USER}" "${APP_DIR}/scripts/"*.sh 2>/dev/null || true
   success "Hilfsskripte aktualisiert"
+
+  # Nächtlicher Restore (nur Backup-System): nur ersetzen, wo er schon installiert ist. Ab 1.5.2
+  # liest er das Passwort aus DATABASE_URL; die alte Fassung wird daneben aufbewahrt.
+  if [[ -f "${SOURCE_DIR}/deploy/scripts/restore-auto.sh" ]]; then
+    for target in "${APP_DIR}/scripts/restore-auto.sh" /usr/local/sbin/feuerwehr-restore-auto.sh; do
+      [[ -f "$target" ]] || continue
+      cmp -s "${SOURCE_DIR}/deploy/scripts/restore-auto.sh" "$target" && continue
+      cp -p "$target" "${target}.bak-$(date +%Y%m%d-%H%M%S)"
+      chmod 600 "${target}".bak-*
+      cp "${SOURCE_DIR}/deploy/scripts/restore-auto.sh" "$target"
+      success "Nächtlicher Restore aktualisiert: ${target} (alte Fassung: ${target}.bak-*)"
+    done
+  fi
 fi
 
 # --------------------------------------------------------------------------

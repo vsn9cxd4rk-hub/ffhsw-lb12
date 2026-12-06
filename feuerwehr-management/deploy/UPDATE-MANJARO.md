@@ -1,8 +1,9 @@
 # Update-Anleitung (Manjaro Linux)
 
-- [Update 1.5.0 auf 1.5.1](#update-150-auf-151) – aktuelle Version
+- [Update 1.5.x auf 1.5.2](#update-15x-auf-152) – aktuelle Version
+- [Update 1.5.0 auf 1.5.1](#update-150-auf-151)
 - [Update 1.4.x auf 1.5.0](#update-14x-auf-150) – wer noch auf 1.4.x ist: diese Anleitung mit
-  dem 1.5.1-Quellcode durchführen
+  dem 1.5.2-Quellcode durchführen
 - [Update 1.3.x auf 1.4.0](#update-13x-auf-140) – wer noch auf 1.3.x ist: diese Anleitung direkt
   mit dem 1.5.0-Quellcode durchführen (`update.sh` spielt beide Migrationen ein), zusätzlich
   „Was sich ändert“ und Schritt 5 der 1.5.0-Anleitung beachten
@@ -14,9 +15,42 @@ und Backup-System.
 Release-Paket entpacken:
 
 ```bash
-tar -xzf feuerwehr-management-system_v1.5.1.tar.gz -C /tmp
-# /pfad/zum/projekt ist dann /tmp/feuerwehr-management-system_v1.5.1
+tar -xzf feuerwehr-management-system_v1.5.2.tar.gz -C /tmp
+# /pfad/zum/projekt ist dann /tmp/feuerwehr-management-system_v1.5.2
 ```
+
+---
+
+## Update 1.5.x auf 1.5.2
+
+Nur Betrieb: Backup, Wiederherstellung und Update. Keine Schemaänderung, keine neuen
+Abhängigkeiten, die Oberfläche ändert sich nicht. Dauer ca. 10 Minuten.
+
+```bash
+sudo bash /var/www/feuerwehrmanagement/scripts/update.sh /pfad/zum/projekt
+```
+
+Was sich ändert:
+
+- `backup.sh`, `restore.sh` und `restore-auto.sh` lesen das DB-Passwort **nur noch aus
+  `DATABASE_URL`** in `backend/.env`, ein fest eingetragenes Passwort gibt es nicht mehr. Vorher
+  prüfen, dass die Anwendung läuft: Dann stimmt `DATABASE_URL`, und die Skripte funktionieren.
+- `update.sh` bricht ab, wenn das Backup vorher scheitert, und nimmt dafür das `backup.sh` aus
+  dem neuen Quellcode. Die Meldung von `mysqldump` steht dann in der Ausgabe.
+- **Backup-System:** `update.sh` ersetzt einen installierten nächtlichen Restore
+  (`scripts/restore-auto.sh`, `/usr/local/sbin/feuerwehr-restore-auto.sh`). Ein dort von Hand
+  eingetragenes Passwort entfällt; die alte Fassung bleibt als `restore-auto.sh.bak-<Datum>`.
+  Am Morgen nach dem Update `/var/log/feuerwehrmanagement/restore-auto.log` prüfen: erwartet
+  „Automatischer Restore erfolgreich abgeschlossen“. Der neue Restore prüft die Anmeldung an der
+  Datenbank, bevor er das Backend stoppt.
+- **Aufbewahrung (Backup-System):** `backup.sh` löscht in `backups/daily` Dateien, die älter als
+  30 Tage sind, also auch übertragene Produktiv-Backups. Ältere Backups vor dem Update z.B.
+  nach `backups/archiv` verschieben.
+
+Danach im Browser (Strg+F5) anmelden: Im Dialog „Über diese Anwendung“ steht Version 1.5.2.
+
+Rollback: `update.sh` mit dem 1.5.1-Quellcode ausführen, kein Datenbank-Restore nötig. Auf dem
+Backup-System danach die `.bak`-Fassung von `restore-auto.sh` zurückkopieren.
 
 ---
 

@@ -18,7 +18,6 @@ error()   { echo -e "$(date '+%Y-%m-%d %H:%M:%S') ${RED}[ERROR]${NC} $*"; exit 1
 APP_DIR="/var/www/feuerwehrmanagement"
 BACKUP_DIR="${APP_DIR}/backups"
 LOG_DIR="/var/log/feuerwehrmanagement"
-DB_PASS="Ffw#VSLB12!25"
 
 if [[ -f "${APP_DIR}/backend/.env" ]]; then
   set -a
@@ -26,24 +25,19 @@ if [[ -f "${APP_DIR}/backend/.env" ]]; then
   set +a
 fi
 
-# DB-Verbindung aus DATABASE_URL parsen (mysql://user:pass@host:port/dbname)
-if [[ -n "${DATABASE_URL:-}" ]]; then
-  DB_USER=$(echo "$DATABASE_URL" | sed -E 's|mysql://([^:]+):.*|\1|')
-  DB_PASS_RAW=$(echo "$DATABASE_URL" | sed -nE 's|mysql://[^:]+:([^@]+)@.*|\1|p')
-  if [[ -n "${DB_PASS_RAW}" ]]; then
-    DB_PASS=$(printf '%b' "${DB_PASS_RAW//%/\\x}")
-  fi
-  DB_HOST=$(echo "$DATABASE_URL" | sed -E 's|.*@([^:]+):.*|\1|')
-  DB_PORT=$(echo "$DATABASE_URL" | sed -E 's|.*:([0-9]+)/.*|\1|')
-  DB_NAME=$(echo "$DATABASE_URL" | sed -E 's|.*/([^?]+).*|\1|')
-else
-  # Fallbacks
-  DB_USER="${DB_USER:-FFWVSLB12}"
-  DB_PASS="${DB_PASS:-Ffw#VSLB12!25}"
-  DB_HOST="${DB_HOST:-localhost}"
-  DB_PORT="${DB_PORT:-3306}"
-  DB_NAME="${DB_NAME:-FFWVSLB12}"
-fi
+# DB-Verbindung nur aus DATABASE_URL (mysql://user:pass@host[:port]/dbname[?…], Passwort
+# URL-kodiert wie für Prisma). Gleiche Funktion in backup.sh, restore.sh und restore-auto.sh.
+# Kein fest eingetragenes Passwort mehr: Ohne gültige DATABASE_URL bricht das Skript ab.
+parse_database_url() {
+  local url="${DATABASE_URL:-}" re='^(mysql|mariadb)://([^:/@]+):([^@]*)@([^:/?]+)(:([0-9]+))?/([^?]+)'
+  [[ "$url" =~ $re ]] || return 1
+  DB_USER="${BASH_REMATCH[2]}"
+  DB_PASS="$(printf '%b' "${BASH_REMATCH[3]//%/\\x}")"
+  DB_HOST="${BASH_REMATCH[4]}"
+  DB_PORT="${BASH_REMATCH[6]:-3306}"
+  DB_NAME="${BASH_REMATCH[7]}"
+}
+parse_database_url || error "DATABASE_URL fehlt oder ist ungültig in ${APP_DIR}/backend/.env (erwartet mysql://user:pass@host:port/db)"
 
 KEEP_DAILY=30
 KEEP_MONTHLY=12
@@ -74,12 +68,15 @@ if MYSQL_PWD="${DB_PASS}" mysqldump \
   --routines \
   --triggers \
   --events \
-  "${DB_NAME}" > "${TMP_DIR}/database.sql" 2>/dev/null; then
+  "${DB_NAME}" > "${TMP_DIR}/database.sql" 2>"${TMP_DIR}/mysqldump.err"; then
   gzip -9 "${TMP_DIR}/database.sql"
   DB_SIZE=$(du -sh "${TMP_DIR}/database.sql.gz" | cut -f1)
   success "MySQL-Dump erstellt (${DB_SIZE})"
 else
-  error "MySQL-Dump fehlgeschlagen"
+  # Meldung von mysqldump zeigen (enthält kein Passwort), Hinweise auf Programmnamen/SSL weglassen
+  grep -viE 'deprecated program name|ssl-verify-server-cert' "${TMP_DIR}/mysqldump.err" | tail -5 >&2 || true
+  rm -rf "${TMP_DIR}"
+  error "MySQL-Dump fehlgeschlagen (Benutzer ${DB_USER}, Datenbank ${DB_NAME} auf ${DB_HOST}:${DB_PORT})"
 fi
 
 # 2. Uploads sichern

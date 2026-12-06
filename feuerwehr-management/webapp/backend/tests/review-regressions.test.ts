@@ -388,16 +388,29 @@ describe('Review-Regressionstests (REVIEW-2026-12-02)', () => {
     }
   });
 
-  it('Backup- und Restore-Skripte extrahieren URL-kodierte Passwörter korrekt aus DATABASE_URL', () => {
-    const repoRoot = path.resolve(__dirname, '../../..');
-    for (const rel of ['deploy/scripts/backup.sh', 'deploy/scripts/restore.sh']) {
-      const content = fs.readFileSync(path.join(repoRoot, rel), 'utf8');
-      expect(content).toContain('DB_PASS_RAW=');
-    }
-    const extracted = execFileSync('bash', [
-      '-c',
-      'DATABASE_URL="mysql://ffw:Sec%23Pass%2126@localhost:3306/db"; DB_PASS_RAW=$(echo "$DATABASE_URL" | sed -nE "s|mysql://[^:]+:([^@]+)@.*|\\1|p"); printf "%b" "${DB_PASS_RAW//%/\\\\x}"',
-    ], { encoding: 'utf8' });
-    expect(extracted).toBe('Sec#Pass!26');
-  });
+  // 1.5.2: Die Skripte selbst prüfen (nicht eine Kopie des Codes): parse_database_url aus jedem
+  // Skript laden und ausführen; kein fest eingetragenes Passwort mehr.
+  it.each(['deploy/scripts/backup.sh', 'deploy/scripts/restore.sh', 'deploy/scripts/restore-auto.sh'])(
+    '%s liest die DB-Zugangsdaten nur aus DATABASE_URL (URL-kodiert, ohne festes Passwort)',
+    (rel) => {
+      const file = path.join(path.resolve(__dirname, '../../..'), rel);
+      const content = fs.readFileSync(file, 'utf8');
+      expect(content).not.toMatch(/DB_PASS="[^$]/);
+      expect(content).not.toMatch(/DB_PASS:-/);
+      const parse = (url: string) =>
+        execFileSync('bash', [
+          '-c',
+          'source <(sed -n "/^ *parse_database_url() {/,/^ *}/p" "$1"); DATABASE_URL="$2"; ' +
+            'if parse_database_url; then printf "%s|%s|%s|%s|%s" "$DB_USER" "$DB_PASS" "$DB_HOST" "$DB_PORT" "$DB_NAME"; else printf FAIL; fi',
+          '_',
+          file,
+          url,
+        ], { encoding: 'utf8' });
+      expect(parse('mysql://ffw:Sec%23Pass%2126@localhost:3306/db')).toBe('ffw|Sec#Pass!26|localhost|3306|db');
+      expect(parse('mysql://ffw:p%40ss@db.local/fwm?connection_limit=5')).toBe('ffw|p@ss|db.local|3306|fwm');
+      expect(parse('mariadb://u:x@127.0.0.1:3307/n')).toBe('u|x|127.0.0.1|3307|n');
+      expect(parse('')).toBe('FAIL');
+      expect(parse('postgres://u:p@h:5432/d')).toBe('FAIL');
+    },
+  );
 });
