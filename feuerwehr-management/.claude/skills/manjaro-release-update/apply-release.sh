@@ -54,11 +54,14 @@ info "Paket: $PKG"
 ENTRIES="$(tar -tzf "$PKG" 2>/dev/null)" || die "Paket ist kein lesbares tar.gz"
 TOP="$(echo "$ENTRIES" | head -1 | cut -d/ -f1)"
 [[ "$TOP" =~ ^feuerwehr-management-system_v[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "Unerwarteter Paketordner: '$TOP'"
-if echo "$ENTRIES" | grep -qvE "^${TOP}(/|$)" || echo "$ENTRIES" | grep -qE '(^|/)\.\.(/|$)'; then
+# Here-Strings statt "echo | grep -q": grep -q beendet beim ersten Treffer, echo stirbt dann an
+# SIGPIPE (141) und mit pipefail gilt die Pipeline als fehlgeschlagen. Das lehnte gültige
+# Pakete ab und machte die Prüfung auf fremde Pfade wirkungslos.
+if grep -qvE "^${TOP}(/|$)" <<<"$ENTRIES" || grep -qE '(^|/)\.\.(/|$)' <<<"$ENTRIES"; then
   die "Paket enthält Pfade außerhalb von ${TOP}/ - wird nicht entpackt"
 fi
 for f in webapp/backend/package.json webapp/frontend/package.json deploy/scripts/update.sh; do
-  echo "$ENTRIES" | grep -qx "${TOP}/${f}" || die "Paket unvollständig, es fehlt ${f}"
+  grep -qxF "${TOP}/${f}" <<<"$ENTRIES" || die "Paket unvollständig, es fehlt ${f}"
 done
 NEW_VERSION="$(tar -xOzf "$PKG" "${TOP}/webapp/backend/package.json" | grep -m1 '"version"' | sed -E 's/.*"version": *"([^"]+)".*/\1/')"
 [[ "$TOP" == "feuerwehr-management-system_v${NEW_VERSION}" ]] || die "Ordnername ${TOP} passt nicht zur Version ${NEW_VERSION}"
@@ -155,13 +158,32 @@ chmod -R a+rX "$SRC"   # update.sh kopiert daraus auch Dateien, die der App-Benu
 LOG_FILE="${LOG_DIR}/release-update-$(date +%Y%m%d-%H%M%S)-v${NEW_VERSION}.log"
 info "Protokoll: ${LOG_FILE}"
 
-# Das installierte update.sh kann zu alt sein (1.4.x-Skript bricht mit Prisma 7 ab)
-cp "${SRC}/deploy/scripts/update.sh" "${APP_DIR}/scripts/update.sh"
-chmod +x "${APP_DIR}/scripts/update.sh"
-ok "update.sh aus dem Paket installiert"
+# Die installierten Skripte können zu alt sein: das 1.4.x-update.sh bricht mit Prisma 7 ab, das
+# 1.4.x-backup.sh nimmt ein fest eingetragenes DB-Passwort statt dem aus DATABASE_URL (Dump
+# scheitert, wo es abweicht). update.sh kopiert sie erst am Ende, also hier vorher installieren.
+for script in update.sh backup.sh restore.sh; do
+  [[ -f "${SRC}/deploy/scripts/${script}" ]] || continue
+  [[ -f "${APP_DIR}/scripts/${script}" ]] && cp -p "${APP_DIR}/scripts/${script}" "${APP_DIR}/scripts/${script}.vor-v${NEW_VERSION}"
+  cp "${SRC}/deploy/scripts/${script}" "${APP_DIR}/scripts/${script}"
+  chmod +x "${APP_DIR}/scripts/${script}"
+  chown "${APP_USER}:${APP_USER}" "${APP_DIR}/scripts/${script}" 2>/dev/null || true
+done
+ok "update.sh, backup.sh, restore.sh aus dem Paket installiert (alte Fassungen: scripts/*.vor-v${NEW_VERSION})"
 
 LAST_BACKUP_BEFORE="$(ls -1t "${APP_DIR}"/backups/daily/*.tar.gz 2>/dev/null | head -1)"
 START_TS="$(date '+%Y-%m-%d %H:%M')"
+
+# Eigenes Backup vorweg: update.sh ruft "backup.sh && success" auf, ein fehlgeschlagenes
+# Backup bricht dort trotz set -e NICHT ab. Hier wird bei Fehler abgebrochen, bevor sich etwas ändert.
+info "Backup vor dem Update (backup.sh)..."
+if ! bash "${APP_DIR}/scripts/backup.sh" >"${LOG_FILE%.log}-backup.log" 2>&1; then
+  tail -15 "${LOG_FILE%.log}-backup.log"
+  die "backup.sh fehlgeschlagen (${LOG_FILE%.log}-backup.log) - Update nicht gestartet; installiert wurden nur update.sh/backup.sh/restore.sh aus dem Paket. Die Fehlermeldung von mysqldump unterdrückt backup.sh (2>/dev/null): Dump von Hand mit MYSQL_PWD und den Werten aus DATABASE_URL testen, Passwort nicht ausgeben"
+fi
+OWN_BACKUP="$(ls -1t "${APP_DIR}"/backups/daily/*.tar.gz 2>/dev/null | head -1)"
+[[ -n "$OWN_BACKUP" && "$OWN_BACKUP" != "$LAST_BACKUP_BEFORE" ]] || die "backup.sh lief, aber unter ${APP_DIR}/backups/daily liegt keine neue Datei - Update nicht gestartet"
+ok "Backup: ${OWN_BACKUP}"
+LAST_BACKUP_BEFORE="$OWN_BACKUP"
 
 # --------------------------------------------------------------------------
 # 5. update.sh ausführen (Bestätigungsfrage mit "j" beantworten)
@@ -201,7 +223,7 @@ try:
 except Exception: print('unknown')" 2>/dev/null)"
 [[ "$PM2_AFTER" == "online" ]] && ok "pm2: online" || fail "pm2: ${PM2_AFTER}"
 
-if curl -s -o /dev/null -w '%{http_code}' --max-time 3 http://127.0.0.1/ 2>/dev/null | grep -q 200; then
+if [[ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 http://127.0.0.1/ 2>/dev/null)" == "200" ]]; then
   ok "nginx liefert die Oberfläche aus"
 else
   warn "http://127.0.0.1/ antwortet nicht mit 200 (nginx prüfen)"
