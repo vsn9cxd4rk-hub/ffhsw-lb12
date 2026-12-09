@@ -21,16 +21,16 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     version: '1.6.0',
-    previousVersion: '1.5.2',
+    previousVersion: '1.5.3',
     date: '2026-12-03',
     summary: 'In Entwicklung.',
     sections: [],
   },
   {
-    version: '1.5.2',
-    previousVersion: '1.5.1',
-    date: '2026-12-06',
-    summary: 'Wartungsversion für den Betrieb: zuverlässigere Backups und Updates. Dazu Anzeigefehler in der Einsatzstatistik behoben.',
+    version: '1.5.3',
+    previousVersion: '1.5.2',
+    date: '2026-12-09',
+    summary: 'Anzeigefehler in der Einsatzstatistik behoben.',
     sections: [
       {
         title: 'Einsatzstatistik',
@@ -41,6 +41,18 @@ export const CHANGELOG: ChangelogEntry[] = [
           '„Einsätze pro Monat“ als gerade Linie zwischen den Monatswerten.',
         ],
       },
+    ],
+    adminNotes: [
+      'Keine Schemaänderung, keine neuen Abhängigkeiten; Update mit update.sh wie gewohnt.',
+      'Wer noch auf 1.5.0 oder 1.5.1 ist: zusätzlich die Hinweise zu 1.5.2 beachten (Backup, Restore, Update).',
+    ],
+  },
+  {
+    version: '1.5.2',
+    previousVersion: '1.5.1',
+    date: '2026-12-06',
+    summary: 'Wartungsversion für den Betrieb: zuverlässigere Backups und Updates. An der Oberfläche ändert sich nichts.',
+    sections: [
       {
         title: 'Betrieb',
         items: [
