@@ -14,7 +14,6 @@ error()   { echo -e "${RED}[ERROR]${NC} $*"; exit 1; }
 
 APP_DIR="/var/www/feuerwehrmanagement"
 BACKUP_DIR="${APP_DIR}/backups"
-DB_PASS="Ffw#VSLB12!25"
 
 [[ $EUID -ne 0 ]] && error "Dieses Script muss als root ausgeführt werden: sudo bash restore.sh"
 
@@ -81,17 +80,22 @@ if [[ -f "${APP_DIR}/backend/.env" ]]; then
   set +a
 fi
 
-if [[ -n "${DATABASE_URL:-}" ]]; then
-  DB_USER=$(echo "$DATABASE_URL" | sed -E 's|mysql://([^:]+):.*|\1|')
-  DB_PASS_RAW=$(echo "$DATABASE_URL" | sed -nE 's|mysql://[^:]+:([^@]+)@.*|\1|p')
-  if [[ -n "${DB_PASS_RAW}" ]]; then
-    DB_PASS=$(printf '%b' "${DB_PASS_RAW//%/\\x}")
-  fi
-  DB_HOST=$(echo "$DATABASE_URL" | sed -E 's|.*@([^:]+):.*|\1|')
-  DB_PORT=$(echo "$DATABASE_URL" | sed -E 's|.*:([0-9]+)/.*|\1|')
-  DB_NAME=$(echo "$DATABASE_URL" | sed -E 's|.*/([^?]+).*|\1|')
-else
+# DB-Verbindung nur aus DATABASE_URL (mysql://user:pass@host[:port]/dbname[?…], Passwort
+# URL-kodiert wie für Prisma). Gleiche Funktion in backup.sh, restore.sh und restore-auto.sh.
+parse_database_url() {
+  local url="${DATABASE_URL:-}" re='^(mysql|mariadb)://([^:/@]+):([^@]*)@([^:/?]+)(:([0-9]+))?/([^?]+)'
+  [[ "$url" =~ $re ]] || return 1
+  DB_USER="${BASH_REMATCH[2]}"
+  DB_PASS="$(printf '%b' "${BASH_REMATCH[3]//%/\\x}")"
+  DB_HOST="${BASH_REMATCH[4]}"
+  DB_PORT="${BASH_REMATCH[6]:-3306}"
+  DB_NAME="${BASH_REMATCH[7]}"
+}
+if ! parse_database_url; then
+  # Kein fest eingetragenes Passwort mehr: ohne .env von Hand eingeben
+  warning "DATABASE_URL fehlt oder ist ungültig in ${APP_DIR}/backend/.env - Zugangsdaten eingeben"
   read -p "Datenbankbenutzer: " DB_USER
+  read -rsp "Datenbankpasswort: " DB_PASS; echo ""
   read -p "Datenbankname: " DB_NAME
   DB_HOST="localhost"
   DB_PORT="3306"
@@ -128,8 +132,10 @@ else
 fi
 
 # Datenbank leeren und neu einspielen
-MYSQL_PWD="${DB_PASS}" mysql -u "${DB_USER}" -h "${DB_HOST}" -P "${DB_PORT}" "${DB_NAME}" < "${TMP_DIR}/database.sql" 2>/dev/null || \
+MYSQL_PWD="${DB_PASS}" mysql -u "${DB_USER}" -h "${DB_HOST}" -P "${DB_PORT}" "${DB_NAME}" < "${TMP_DIR}/database.sql" 2>"${TMP_DIR}/mysql.err" || {
+  grep -viE 'deprecated program name|ssl-verify-server-cert' "${TMP_DIR}/mysql.err" | tail -5 >&2 || true
   error "Datenbank-Restore fehlgeschlagen"
+}
 
 success "Datenbank wiederhergestellt"
 

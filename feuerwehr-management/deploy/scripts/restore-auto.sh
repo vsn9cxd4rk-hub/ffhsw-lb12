@@ -18,7 +18,6 @@ set -e
 # --------------------------------------------------------------------------
 APP_DIR="/var/www/feuerwehrmanagement"
 BACKUP_DIR="${APP_DIR}/backups/daily"
-DB_PASS="Ffw#VSLB12!25"
 LOCKFILE="/var/run/feuerwehr-restore-auto.lock"
 
 # --------------------------------------------------------------------------
@@ -81,17 +80,22 @@ if [[ -f "${APP_DIR}/backend/.env" ]]; then
     set +a
 fi
 
-if [[ -n "${DATABASE_URL:-}" ]]; then
-    DB_USER=$(echo "$DATABASE_URL" | sed -E 's|mysql://([^:]+):.*|\1|')
-    DB_HOST=$(echo "$DATABASE_URL" | sed -E 's|.*@([^:]+):.*|\1|')
-    DB_PORT=$(echo "$DATABASE_URL" | sed -E 's|.*:([0-9]+)/.*|\1|')
-    DB_NAME=$(echo "$DATABASE_URL" | sed -E 's|.*/([^?]+).*|\1|')
-else
-    DB_USER="${DB_USER:-FFWVSLB12}"
-    DB_HOST="${DB_HOST:-localhost}"
-    DB_PORT="${DB_PORT:-3306}"
-    DB_NAME="${DB_NAME:-FFWVSLB12}"
-fi
+# DB-Verbindung nur aus DATABASE_URL (mysql://user:pass@host[:port]/dbname[?…], Passwort
+# URL-kodiert wie für Prisma). Gleiche Funktion in backup.sh, restore.sh und restore-auto.sh.
+# Bis 1.5.1 stand hier ein fest eingetragenes Passwort, das von Hand angepasst werden musste.
+# Geprüft wird vor dem Stoppen des Backends, damit ein Fehler den Betrieb nicht unterbricht.
+parse_database_url() {
+    local url="${DATABASE_URL:-}" re='^(mysql|mariadb)://([^:/@]+):([^@]*)@([^:/?]+)(:([0-9]+))?/([^?]+)'
+    [[ "$url" =~ $re ]] || return 1
+    DB_USER="${BASH_REMATCH[2]}"
+    DB_PASS="$(printf '%b' "${BASH_REMATCH[3]//%/\\x}")"
+    DB_HOST="${BASH_REMATCH[4]}"
+    DB_PORT="${BASH_REMATCH[6]:-3306}"
+    DB_NAME="${BASH_REMATCH[7]}"
+}
+parse_database_url || error "DATABASE_URL fehlt oder ist ungültig in ${APP_DIR}/backend/.env - Restore nicht gestartet"
+MYSQL_PWD="${DB_PASS}" mysql -u "${DB_USER}" -h "${DB_HOST}" -P "${DB_PORT}" -e 'SELECT 1' "${DB_NAME}" >/dev/null 2>&1 \
+    || error "Anmeldung an der Datenbank ${DB_NAME} als ${DB_USER} fehlgeschlagen - Restore nicht gestartet, Backend läuft weiter"
 
 # --------------------------------------------------------------------------
 # Entpacken
@@ -126,8 +130,10 @@ MYSQL_PWD="${DB_PASS}" mysql \
     -u "${DB_USER}" \
     -h "${DB_HOST}" \
     -P "${DB_PORT}" \
-    "${DB_NAME}" < "${TMP_DIR}/database.sql" 2>/dev/null \
-    || error "Datenbank-Restore fehlgeschlagen"
+    "${DB_NAME}" < "${TMP_DIR}/database.sql" 2>"${TMP_DIR}/mysql.err" || {
+    grep -viE 'deprecated program name|ssl-verify-server-cert' "${TMP_DIR}/mysql.err" | tail -5 || true
+    error "Datenbank-Restore fehlgeschlagen"
+}
 
 success "Datenbank wiederhergestellt"
 

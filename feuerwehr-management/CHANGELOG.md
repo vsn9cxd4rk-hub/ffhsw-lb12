@@ -5,9 +5,59 @@ Neueste Version zuerst. Die Einträge für Anwender stehen zusätzlich in
 Versionsnummer); beide Stellen gemeinsam pflegen. Update-Schritte für Produktiv- und
 Backup-System: `deploy/UPDATE-MANJARO.md`.
 
-## 1.6.0 – in Entwicklung (gegenüber 1.5.1)
+## 1.6.0 – in Entwicklung (gegenüber 1.5.2)
 
 Noch keine Änderungen. Fehlerbehebungen für 1.5.x entstehen auf `support/1.5.0`.
+
+## 1.5.2 – 2026-12-06 (gegenüber 1.5.1)
+
+Wartungsversion für Backup, Wiederherstellung und Update; Anlass war das Update des
+Backup-Systems auf 1.5.1. Dazu Anzeigefehler in der Einsatzstatistik. Keine Schemaänderung,
+keine neuen Abhängigkeiten.
+
+### Behoben (Betrieb)
+
+- `update.sh`: Ein fehlgeschlagenes Pre-Update-Backup brach das Update nicht ab (`backup.sh && …`
+  unter `set -e`). Jetzt Abbruch, bevor sich etwas ändert; bewusst ohne Backup nur mit
+  `SKIP_BACKUP=1`. Für das Backup wird das `backup.sh` aus dem neuen Quellcode genommen, ein
+  veraltetes installiertes Skript kann das Update nicht mehr blockieren.
+- `backup.sh`, `restore.sh`, `restore-auto.sh`: kein fest eingetragenes DB-Passwort mehr, die
+  Zugangsdaten kommen nur aus `DATABASE_URL` (auch URL-kodiert, `mysql://` oder `mariadb://`,
+  Port optional). Ohne gültige `DATABASE_URL` bricht `backup.sh` bzw. `restore-auto.sh` ab,
+  `restore.sh` fragt Benutzer, Passwort (verdeckt) und Datenbank ab. Bis 1.5.1 nahm
+  `restore-auto.sh` immer das feste Passwort, `backup.sh` (bis 1.4.x) ebenfalls.
+- Fehlermeldungen von `mysqldump`/`mysql` werden ausgegeben statt verworfen (`2>/dev/null`).
+- `restore-auto.sh` prüft die Anmeldung an der Datenbank, bevor es das Backend stoppt; schlägt
+  sie fehl, läuft das Backend weiter.
+- `update.sh` aktualisiert einen installierten `restore-auto.sh` (`scripts/` bzw.
+  `/usr/local/sbin/feuerwehr-restore-auto.sh`) und bewahrt die alte Fassung als
+  `.bak-<Datum>` (Rechte 600) auf.
+
+### Behoben (Einsatzstatistik)
+
+- Einsatzergebnis (Tortendiagramm): Beschriftungen zeigten „undefined (3333%)“. Der Anteil vom
+  Server (0–100) überdeckte den Anteil von recharts (0–1) und wurde nochmals mit 100
+  multipliziert; das Diagramm bekommt jetzt eigene Schlüssel. Beschriftung „33,3 %“, Namen in
+  Legende und Tooltip.
+- Einsätze nach Wochentag: alle sieben Tage beschriftet (Mo–So, vorher nur jeder zweite);
+  Einsätze ohne Alarmzeit erscheinen als eigener Balkenteil „ohne Alarmzeit“ statt zu fehlen.
+- Einsätze nach Tageszeit: Zeiträume „Früh (06–14)“ usw. statt FRUEH/MITTAG/SPAET, deutsches
+  Zahlenformat, ohne Einsätze „–“ statt „KEIN RISIKO“.
+- Einsätze pro Monat als gerade Linie (die geglättete Kurve deutete Zwischenwerte an);
+  Prozentangaben im Tooltip „Ortsteil“ im deutschen Format.
+- Personal-Auswertung (Backend): Die Funktionen AT-, WT- und ST-Führer/-Mann wurden nicht den
+  Positionen AT/WT/ST zugeordnet (gesucht wurde nach „Atemschutz“, „Wassertrupp“ usw.).
+
+### Tests
+
+- Regressionstest prüft `parse_database_url` direkt aus allen drei Skripten (vorher eine Kopie
+  des Codes) und dass kein festes Passwort enthalten ist.
+
+### Für Administratoren
+
+- Update mit `update.sh` wie gewohnt (`deploy/UPDATE-MANJARO.md`).
+- Das bisherige Standard-DB-Passwort steht weiterhin in den Installationsanleitungen und
+  -skripten. Wer es noch verwendet, sollte es ändern (MariaDB-Benutzer und `DATABASE_URL`).
 
 ## 1.5.1 – 2026-12-02 (gegenüber 1.5.0)
 

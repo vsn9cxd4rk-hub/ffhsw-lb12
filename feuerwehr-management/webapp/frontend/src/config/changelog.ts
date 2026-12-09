@@ -21,10 +21,40 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     version: '1.6.0',
-    previousVersion: '1.5.1',
+    previousVersion: '1.5.2',
     date: '2026-12-03',
     summary: 'In Entwicklung.',
     sections: [],
+  },
+  {
+    version: '1.5.2',
+    previousVersion: '1.5.1',
+    date: '2026-12-06',
+    summary: 'Wartungsversion für den Betrieb: zuverlässigere Backups und Updates. Dazu Anzeigefehler in der Einsatzstatistik behoben.',
+    sections: [
+      {
+        title: 'Einsatzstatistik',
+        items: [
+          'Das Diagramm „Einsatzergebnis“ zeigt wieder korrekte Anteile (z. B. 33,3 %) statt „undefined (3333%)“.',
+          '„Einsätze nach Wochentag“ beschriftet alle sieben Tage; Einsätze ohne Alarmzeit erscheinen als „ohne Alarmzeit“.',
+          '„Einsätze nach Tageszeit“ mit lesbaren Zeiträumen und deutschem Zahlenformat; ohne Einsätze kein Risiko-Hinweis mehr.',
+          '„Einsätze pro Monat“ als gerade Linie zwischen den Monatswerten.',
+        ],
+      },
+      {
+        title: 'Betrieb',
+        items: [
+          'Ein Update startet nur noch, wenn das Backup davor gelungen ist.',
+          'Backup und Wiederherstellung verwenden die Datenbank-Zugangsdaten der Anwendung; scheitern sie, steht der Grund im Protokoll.',
+        ],
+      },
+    ],
+    adminNotes: [
+      'Keine Schemaänderung, keine neuen Abhängigkeiten; Update mit update.sh wie gewohnt.',
+      'backup.sh, restore.sh und restore-auto.sh lesen das DB-Passwort nur noch aus DATABASE_URL (backend/.env) und enthalten kein fest eingetragenes Passwort mehr.',
+      'update.sh nimmt für das Pre-Update-Backup das backup.sh aus dem neuen Quellcode und bricht ab, wenn das Backup scheitert (bewusst ohne Backup: SKIP_BACKUP=1).',
+      'Ein installierter nächtlicher Restore (restore-auto.sh) wird mit aktualisiert; die alte Fassung bleibt als .bak-<Datum> daneben.',
+    ],
   },
   {
     version: '1.5.1',

@@ -371,11 +371,12 @@ export async function getStatistics(req: Request, res: Response): Promise<void> 
           personnelMap[rec.memberId].positions.MA++;
         } else if (fnUpper.includes('MELDER')) {
           personnelMap[rec.memberId].positions.ME++;
-        } else if (fnUpper.includes('ATEMSCHUTZ') || fnUpper.includes('ANGRIFFSTRUPP')) {
+        // Stored functions are 'AT-Fuehrer', 'AT-Mann', 'WT-…', 'ST-…' (OperationDetailPage)
+        } else if (fnUpper.startsWith('AT-') || fnUpper.includes('ATEMSCHUTZ') || fnUpper.includes('ANGRIFFSTRUPP')) {
           personnelMap[rec.memberId].positions.AT++;
-        } else if (fnUpper.includes('WASSERTRUPP')) {
+        } else if (fnUpper.startsWith('WT-') || fnUpper.includes('WASSERTRUPP')) {
           personnelMap[rec.memberId].positions.WT++;
-        } else if (fnUpper.includes('SCHLAUCHTRUPP')) {
+        } else if (fnUpper.startsWith('ST-') || fnUpper.includes('SCHLAUCHTRUPP')) {
           personnelMap[rec.memberId].positions.ST++;
         }
       }
