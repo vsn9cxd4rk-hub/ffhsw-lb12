@@ -23,7 +23,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: '1.5.3',
     previousVersion: '1.5.2',
     date: '2026-12-09',
-    summary: 'Anzeigefehler in der Einsatzstatistik behoben.',
+    summary: 'Anzeigefehler in der Einsatzstatistik behoben; Sicherheitsupdates von Bibliotheken.',
     sections: [
       {
         title: 'Einsatzstatistik',
@@ -32,6 +32,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           '„Einsätze nach Wochentag“ beschriftet alle sieben Tage; Einsätze ohne Alarmzeit erscheinen als „ohne Alarmzeit“.',
           '„Einsätze nach Tageszeit“ mit lesbaren Zeiträumen und deutschem Zahlenformat; ohne Einsätze kein Risiko-Hinweis mehr.',
           '„Einsätze pro Monat“ als gerade Linie zwischen den Monatswerten.',
+        ],
+      },
+      {
+        title: 'Sicherheit',
+        items: [
+          'Bibliotheken mit bekannten Sicherheitslücken wurden aktualisiert (u. a. DOMPurify 3.5.1).',
         ],
       },
     ],

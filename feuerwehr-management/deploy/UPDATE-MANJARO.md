@@ -24,8 +24,9 @@ tar -xzf feuerwehr-management-system_v1.5.3.tar.gz -C /tmp
 
 ## Update 1.5.x auf 1.5.3
 
-Behebt Anzeigefehler in der Einsatzstatistik. Keine Schemaänderung, keine neuen
-Abhängigkeiten. Dauer ca. 10 Minuten.
+Behebt Anzeigefehler in der Einsatzstatistik und enthält Sicherheitsupdates von Bibliotheken
+(u. a. DOMPurify, siehe `CHANGELOG.md`). Keine Schemaänderung, keine neuen Abhängigkeiten.
+Dauer ca. 10 Minuten.
 
 ```bash
 sudo bash /var/www/feuerwehrmanagement/scripts/update.sh /pfad/zum/projekt

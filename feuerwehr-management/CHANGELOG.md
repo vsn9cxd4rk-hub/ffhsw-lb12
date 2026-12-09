@@ -7,7 +7,8 @@ Backup-System: `deploy/UPDATE-MANJARO.md`.
 
 ## 1.5.3 – 2026-12-09 (gegenüber 1.5.2)
 
-Anzeigefehler in der Einsatzstatistik. Keine Schemaänderung, keine neuen Abhängigkeiten.
+Anzeigefehler in der Einsatzstatistik und Sicherheitsupdates von Bibliotheken. Keine
+Schemaänderung, keine neuen Abhängigkeiten.
 
 ### Behoben (Einsatzstatistik)
 
@@ -23,6 +24,18 @@ Anzeigefehler in der Einsatzstatistik. Keine Schemaänderung, keine neuen Abhän
   Prozentangaben im Tooltip „Ortsteil“ im deutschen Format.
 - Personal-Auswertung (Backend): Die Funktionen AT-, WT- und ST-Führer/-Mann wurden nicht den
   Positionen AT/WT/ST zugeordnet (gesucht wurde nach „Atemschutz“, „Wassertrupp“ usw.).
+
+### Sicherheit (Bibliotheken)
+
+- Frontend: DOMPurify 3.5.1 (vorher 3.4.18, kommt über jsPDF; GHSA-hrxw-jjj6-2g2j, Umgehung
+  von `SAFE_FOR_TEMPLATES` über verschachtelte `<form>`-Elemente). Lizenzliste angepasst.
+- Backend: minimatch 11.0.12 (vorher 11.0.9, über ExcelJS/archiver; GHSA-3924-r96c-gp9w,
+  niedrig).
+- Mobile-App: cross-spawn, node-forge, ws, zod, uuid, terser, glob und @typescript-eslint
+  aktualisiert, Expo SDK 57 auf aktuellem Patchstand (expo 57.0.34, expo-router 57.0.32,
+  expo-splash-screen 57.0.12). Offen bleiben decode-uri-component (über expo-router 57) und
+  minimatch 10 (über @expo/fingerprint); behoben erst mit Expo SDK 58 in 1.6.0.
+- `npm audit` für Backend und Frontend ohne Befund.
 
 ### Für Administratoren
 
