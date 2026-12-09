@@ -17,6 +17,9 @@ export default function AppLayout() {
   return (
     <Stack
       screenOptions={{
+        // Expo Router 58: auf iOS 26+ sind Header standardmäßig transparent (Liquid Glass);
+        // die rote Kopfzeile bleibt deckend und der Inhalt beginnt darunter.
+        headerTransparent: false,
         headerStyle: { backgroundColor: theme.primary },
         headerTintColor: '#ffffff',
         headerBackButtonDisplayMode: 'minimal',

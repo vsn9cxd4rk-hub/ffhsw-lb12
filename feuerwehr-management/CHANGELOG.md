@@ -7,7 +7,17 @@ Backup-System: `deploy/UPDATE-MANJARO.md`.
 
 ## 1.6.0 – in Entwicklung (gegenüber 1.5.3)
 
-Noch keine Änderungen. Fehlerbehebungen für 1.5.x entstehen auf `support/1.5.0`.
+In Entwicklung. Fehlerbehebungen für 1.5.x entstehen auf `support/1.5.0`.
+
+### Mobile-App
+
+- Expo SDK 58 (React Native 0.88, React 19.3, Expo Router 58). Damit sind die in 1.5.3 noch
+  offenen Lücken in decode-uri-component behoben. Offen bleibt minimatch 10 in
+  `@expo/fingerprint` (nur Build-Werkzeug, noch keine behobene Version).
+- iOS 26+: Kopfzeilen bleiben deckend rot (`headerTransparent: false`), weil Expo Router 58
+  sie sonst transparent darstellt.
+- Nach dem Upgrade ist ein neuer Development-Build nötig; Expo Go unterstützt SDK 58 erst mit
+  der nächsten Expo-Go-Version.
 
 ## 1.5.3 – 2026-12-09 (gegenüber 1.5.2)
 

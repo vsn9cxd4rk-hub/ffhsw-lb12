@@ -1,6 +1,6 @@
 # FENIX Mobile
 
-Mobile-App (iOS/Android) für FENIX, gebaut mit [Expo](https://expo.dev) (SDK 57, React Native,
+Mobile-App (iOS/Android) für FENIX, gebaut mit [Expo](https://expo.dev) (SDK 58, React Native,
 Expo Router). Sie spricht dieselbe REST-API wie das Web-Frontend (`webapp/backend`).
 
 Stand: Phase 0 bis 2 aus [PLAN.md](PLAN.md):

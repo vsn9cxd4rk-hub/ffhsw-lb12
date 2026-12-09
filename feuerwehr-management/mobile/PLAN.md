@@ -6,7 +6,7 @@ Stand: 14.10.2026, App-Version 0.1.0 (Grundgerüst), Web-App 1.4.0
 
 **Vorhanden in der Mobile-App**
 
-- Expo SDK 57, Expo Router, React Compiler, Dark Mode, FENIX-Farben
+- Expo SDK 58, Expo Router, React Compiler, Dark Mode, FENIX-Farben
 - Anmeldung mit Server-Adresse. Das Sitzungsmodell entspricht dem Web-Frontend: Access-Token im
   Speicher, Refresh-Token als Cookie. Die Server-Adresse liegt in SecureStore.
 - Dashboard (`/dashboard/stats`): Kennzahlen, letzte Einsätze, anstehende Prüfungen, für Admins
