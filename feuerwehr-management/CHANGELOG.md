@@ -11,7 +11,7 @@ In Entwicklung. Fehlerbehebungen für 1.5.x entstehen auf `support/1.5.0`.
 
 ### Mobile-App
 
-- Expo SDK 58 (React Native 0.88, React 19.3, Expo Router 58). Damit sind die in 1.5.3 noch
+- Expo SDK 58 (React Native 0.88, React 19.3, Expo Router 58). Damit sind die unter SDK 57 noch
   offenen Lücken in decode-uri-component behoben. Offen bleibt minimatch 10 in
   `@expo/fingerprint` (nur Build-Werkzeug, noch keine behobene Version).
 - iOS 26+: Kopfzeilen bleiben deckend rot (`headerTransparent: false`), weil Expo Router 58
