@@ -5,11 +5,35 @@ Neueste Version zuerst. Die Einträge für Anwender stehen zusätzlich in
 Versionsnummer); beide Stellen gemeinsam pflegen. Update-Schritte für Produktiv- und
 Backup-System: `deploy/UPDATE-MANJARO.md`.
 
+## 1.5.3 – 2026-12-09 (gegenüber 1.5.2)
+
+Anzeigefehler in der Einsatzstatistik. Keine Schemaänderung, keine neuen Abhängigkeiten.
+
+### Behoben (Einsatzstatistik)
+
+- Einsatzergebnis (Tortendiagramm): Beschriftungen zeigten „undefined (3333%)“. Der Anteil vom
+  Server (0–100) überdeckte den Anteil von recharts (0–1) und wurde nochmals mit 100
+  multipliziert; das Diagramm bekommt jetzt eigene Schlüssel. Beschriftung „33,3 %“, Namen in
+  Legende und Tooltip.
+- Einsätze nach Wochentag: alle sieben Tage beschriftet (Mo–So, vorher nur jeder zweite);
+  Einsätze ohne Alarmzeit erscheinen als eigener Balkenteil „ohne Alarmzeit“ statt zu fehlen.
+- Einsätze nach Tageszeit: Zeiträume „Früh (06–14)“ usw. statt FRUEH/MITTAG/SPAET, deutsches
+  Zahlenformat, ohne Einsätze „–“ statt „KEIN RISIKO“.
+- Einsätze pro Monat als gerade Linie (die geglättete Kurve deutete Zwischenwerte an);
+  Prozentangaben im Tooltip „Ortsteil“ im deutschen Format.
+- Personal-Auswertung (Backend): Die Funktionen AT-, WT- und ST-Führer/-Mann wurden nicht den
+  Positionen AT/WT/ST zugeordnet (gesucht wurde nach „Atemschutz“, „Wassertrupp“ usw.).
+
+### Für Administratoren
+
+- Update mit `update.sh` wie gewohnt (`deploy/UPDATE-MANJARO.md`). Wer noch auf 1.5.0 oder 1.5.1
+  ist, beachtet zusätzlich die Hinweise zu 1.5.2 (Backup, Restore, Update).
+
 ## 1.5.2 – 2026-12-06 (gegenüber 1.5.1)
 
 Wartungsversion für Backup, Wiederherstellung und Update; Anlass war das Update des
-Backup-Systems auf 1.5.1. Dazu Anzeigefehler in der Einsatzstatistik. Keine Schemaänderung,
-keine neuen Abhängigkeiten.
+Backup-Systems auf 1.5.1. Keine Schemaänderung, keine neuen Abhängigkeiten, die Oberfläche
+ändert sich nicht.
 
 ### Behoben (Betrieb)
 
@@ -28,21 +52,6 @@ keine neuen Abhängigkeiten.
 - `update.sh` aktualisiert einen installierten `restore-auto.sh` (`scripts/` bzw.
   `/usr/local/sbin/feuerwehr-restore-auto.sh`) und bewahrt die alte Fassung als
   `.bak-<Datum>` (Rechte 600) auf.
-
-### Behoben (Einsatzstatistik)
-
-- Einsatzergebnis (Tortendiagramm): Beschriftungen zeigten „undefined (3333%)“. Der Anteil vom
-  Server (0–100) überdeckte den Anteil von recharts (0–1) und wurde nochmals mit 100
-  multipliziert; das Diagramm bekommt jetzt eigene Schlüssel. Beschriftung „33,3 %“, Namen in
-  Legende und Tooltip.
-- Einsätze nach Wochentag: alle sieben Tage beschriftet (Mo–So, vorher nur jeder zweite);
-  Einsätze ohne Alarmzeit erscheinen als eigener Balkenteil „ohne Alarmzeit“ statt zu fehlen.
-- Einsätze nach Tageszeit: Zeiträume „Früh (06–14)“ usw. statt FRUEH/MITTAG/SPAET, deutsches
-  Zahlenformat, ohne Einsätze „–“ statt „KEIN RISIKO“.
-- Einsätze pro Monat als gerade Linie (die geglättete Kurve deutete Zwischenwerte an);
-  Prozentangaben im Tooltip „Ortsteil“ im deutschen Format.
-- Personal-Auswertung (Backend): Die Funktionen AT-, WT- und ST-Führer/-Mann wurden nicht den
-  Positionen AT/WT/ST zugeordnet (gesucht wurde nach „Atemschutz“, „Wassertrupp“ usw.).
 
 ### Tests
 

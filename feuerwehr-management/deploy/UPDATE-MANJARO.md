@@ -1,9 +1,10 @@
 # Update-Anleitung (Manjaro Linux)
 
-- [Update 1.5.x auf 1.5.2](#update-15x-auf-152) – aktuelle Version
+- [Update 1.5.x auf 1.5.3](#update-15x-auf-153) – aktuelle Version
+- [Update 1.5.x auf 1.5.2](#update-15x-auf-152)
 - [Update 1.5.0 auf 1.5.1](#update-150-auf-151)
 - [Update 1.4.x auf 1.5.0](#update-14x-auf-150) – wer noch auf 1.4.x ist: diese Anleitung mit
-  dem 1.5.2-Quellcode durchführen
+  dem 1.5.3-Quellcode durchführen
 - [Update 1.3.x auf 1.4.0](#update-13x-auf-140) – wer noch auf 1.3.x ist: diese Anleitung direkt
   mit dem 1.5.0-Quellcode durchführen (`update.sh` spielt beide Migrationen ein), zusätzlich
   „Was sich ändert“ und Schritt 5 der 1.5.0-Anleitung beachten
@@ -15,9 +16,29 @@ und Backup-System.
 Release-Paket entpacken:
 
 ```bash
-tar -xzf feuerwehr-management-system_v1.5.2.tar.gz -C /tmp
-# /pfad/zum/projekt ist dann /tmp/feuerwehr-management-system_v1.5.2
+tar -xzf feuerwehr-management-system_v1.5.3.tar.gz -C /tmp
+# /pfad/zum/projekt ist dann /tmp/feuerwehr-management-system_v1.5.3
 ```
+
+---
+
+## Update 1.5.x auf 1.5.3
+
+Behebt Anzeigefehler in der Einsatzstatistik. Keine Schemaänderung, keine neuen
+Abhängigkeiten. Dauer ca. 10 Minuten.
+
+```bash
+sudo bash /var/www/feuerwehrmanagement/scripts/update.sh /pfad/zum/projekt
+```
+
+Wer von 1.5.0 oder 1.5.1 kommt, bekommt damit auch die Änderungen aus 1.5.2: vorher
+[„Was sich ändert“ unter 1.5.2](#update-15x-auf-152) lesen (DB-Passwort nur aus `DATABASE_URL`,
+Backup-System: nächtlicher Restore).
+
+Danach im Browser (Strg+F5) anmelden: Im Dialog „Über diese Anwendung“ steht Version 1.5.3.
+Unter Statistik zeigt „Einsatzergebnis“ Anteile wie „33,3 %“.
+
+Rollback: `update.sh` mit dem 1.5.2-Quellcode ausführen, kein Datenbank-Restore nötig.
 
 ---
 
