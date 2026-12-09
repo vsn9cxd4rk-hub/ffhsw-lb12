@@ -45,10 +45,6 @@ Schemaänderung, keine neuen Abhängigkeiten.
   von `SAFE_FOR_TEMPLATES` über verschachtelte `<form>`-Elemente). Lizenzliste angepasst.
 - Backend: minimatch 11.0.12 (vorher 11.0.9, über ExcelJS/archiver; GHSA-3924-r96c-gp9w,
   niedrig).
-- Mobile-App: cross-spawn, node-forge, ws, zod, uuid, terser, glob und @typescript-eslint
-  aktualisiert, Expo SDK 57 auf aktuellem Patchstand (expo 57.0.34, expo-router 57.0.32,
-  expo-splash-screen 57.0.12). Offen bleiben decode-uri-component (über expo-router 57) und
-  minimatch 10 (über @expo/fingerprint); behoben erst mit Expo SDK 58 in 1.6.0.
 - `npm audit` für Backend und Frontend ohne Befund.
 
 ### Für Administratoren
