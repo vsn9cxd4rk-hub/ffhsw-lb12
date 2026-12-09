@@ -8,8 +8,8 @@ Backup-System: `deploy/UPDATE-MANJARO.md`.
 ## 1.5.2 – 2026-12-06 (gegenüber 1.5.1)
 
 Wartungsversion für Backup, Wiederherstellung und Update; Anlass war das Update des
-Backup-Systems auf 1.5.1. Keine Schemaänderung, keine neuen Abhängigkeiten, die Oberfläche
-ändert sich nicht.
+Backup-Systems auf 1.5.1. Dazu Anzeigefehler in der Einsatzstatistik. Keine Schemaänderung,
+keine neuen Abhängigkeiten.
 
 ### Behoben (Betrieb)
 
@@ -28,6 +28,21 @@ Backup-Systems auf 1.5.1. Keine Schemaänderung, keine neuen Abhängigkeiten, di
 - `update.sh` aktualisiert einen installierten `restore-auto.sh` (`scripts/` bzw.
   `/usr/local/sbin/feuerwehr-restore-auto.sh`) und bewahrt die alte Fassung als
   `.bak-<Datum>` (Rechte 600) auf.
+
+### Behoben (Einsatzstatistik)
+
+- Einsatzergebnis (Tortendiagramm): Beschriftungen zeigten „undefined (3333%)“. Der Anteil vom
+  Server (0–100) überdeckte den Anteil von recharts (0–1) und wurde nochmals mit 100
+  multipliziert; das Diagramm bekommt jetzt eigene Schlüssel. Beschriftung „33,3 %“, Namen in
+  Legende und Tooltip.
+- Einsätze nach Wochentag: alle sieben Tage beschriftet (Mo–So, vorher nur jeder zweite);
+  Einsätze ohne Alarmzeit erscheinen als eigener Balkenteil „ohne Alarmzeit“ statt zu fehlen.
+- Einsätze nach Tageszeit: Zeiträume „Früh (06–14)“ usw. statt FRUEH/MITTAG/SPAET, deutsches
+  Zahlenformat, ohne Einsätze „–“ statt „KEIN RISIKO“.
+- Einsätze pro Monat als gerade Linie (die geglättete Kurve deutete Zwischenwerte an);
+  Prozentangaben im Tooltip „Ortsteil“ im deutschen Format.
+- Personal-Auswertung (Backend): Die Funktionen AT-, WT- und ST-Führer/-Mann wurden nicht den
+  Positionen AT/WT/ST zugeordnet (gesucht wurde nach „Atemschutz“, „Wassertrupp“ usw.).
 
 ### Tests
 

@@ -23,8 +23,17 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: '1.5.2',
     previousVersion: '1.5.1',
     date: '2026-12-06',
-    summary: 'Wartungsversion für den Betrieb: zuverlässigere Backups und Updates. An der Oberfläche ändert sich nichts.',
+    summary: 'Wartungsversion für den Betrieb: zuverlässigere Backups und Updates. Dazu Anzeigefehler in der Einsatzstatistik behoben.',
     sections: [
+      {
+        title: 'Einsatzstatistik',
+        items: [
+          'Das Diagramm „Einsatzergebnis“ zeigt wieder korrekte Anteile (z. B. 33,3 %) statt „undefined (3333%)“.',
+          '„Einsätze nach Wochentag“ beschriftet alle sieben Tage; Einsätze ohne Alarmzeit erscheinen als „ohne Alarmzeit“.',
+          '„Einsätze nach Tageszeit“ mit lesbaren Zeiträumen und deutschem Zahlenformat; ohne Einsätze kein Risiko-Hinweis mehr.',
+          '„Einsätze pro Monat“ als gerade Linie zwischen den Monatswerten.',
+        ],
+      },
       {
         title: 'Betrieb',
         items: [

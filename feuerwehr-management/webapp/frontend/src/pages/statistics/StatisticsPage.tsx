@@ -45,6 +45,15 @@ interface OperationStatistics {
 
 const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 
+const INTERVAL_LABELS: Record<string, string> = {
+  FRUEH: 'Früh (06–14)',
+  MITTAG: 'Mittag (14–22)',
+  SPAET: 'Spät (22–06)',
+};
+
+const formatPercent = (value: number) =>
+  `${value.toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`;
+
 const PIE_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899', '#6366f1'];
 
 function StatCard({
@@ -117,6 +126,21 @@ export function StatisticsPage() {
     einsaetze: count,
   }));
 
+  const resultData = data.byResult.map((entry, index) => ({
+    name: entry.result,
+    value: entry.count,
+    anteil: entry.percent,
+    fill: PIE_COLORS[index % PIE_COLORS.length],
+  }));
+
+  // Operations without alarm time belong to no shift but count for the day
+  const weekdayData = data.byDayOfWeek.map((d) => ({
+    ...d,
+    tag: d.day.slice(0, 2),
+    ohneZeit: d.total - d.frueh - d.mittag - d.spaet,
+  }));
+  const hasNoTime = weekdayData.some((d) => d.ohneZeit > 0);
+
   const personnelTop10 = [...data.byPersonnel]
     .sort((a, b) => b.total - a.total)
     .slice(0, 10);
@@ -163,7 +187,7 @@ export function StatisticsPage() {
                 <YAxis allowDecimals={false} />
                 <Tooltip />
                 <Line
-                  type="monotone"
+                  type="linear"
                   dataKey="einsaetze"
                   name="Einsätze"
                   stroke="#3b82f6"
@@ -188,7 +212,7 @@ export function StatisticsPage() {
                 <YAxis dataKey="district" type="category" width={100} tick={{ fontSize: 12 }} />
                 <Tooltip
                   formatter={(value, _name, props) => [
-                    `${value} (${props.payload.percent}%)`,
+                    `${value} (${formatPercent(props.payload.percent)})`,
                     'Einsätze',
                   ]}
                 />
@@ -220,19 +244,20 @@ export function StatisticsPage() {
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
-                  // Pie takes each slice's color from its `fill` field
-                  data={data.byResult.map((entry, index) => ({ ...entry, fill: PIE_COLORS[index % PIE_COLORS.length] }))}
-                  dataKey="count"
-                  nameKey="result"
+                  // Own keys: the backend's `percent` (0-100) would shadow recharts' label `percent` (0-1).
+                  // Pie takes each slice's color from its `fill` field.
+                  data={resultData}
+                  dataKey="value"
+                  nameKey="name"
                   cx="50%"
                   cy="50%"
-                  outerRadius={100}
-                  label={({ result, percent }) => `${result} (${Math.round((percent ?? 0) * 100)}%)`}
+                  outerRadius={90}
+                  label={({ percent }) => formatPercent((percent ?? 0) * 100)}
                 />
                 <Tooltip
-                  formatter={(value, _name, props) => [
-                    `${value} (${props.payload.percent}%)`,
-                    props.payload.result,
+                  formatter={(value, name, props) => [
+                    `${value} (${formatPercent(props.payload.anteil)})`,
+                    name,
                   ]}
                 />
                 <Legend />
@@ -255,13 +280,17 @@ export function StatisticsPage() {
               <tbody>
                 {data.byTimeOfDay.map((row) => (
                   <tr key={row.interval} className="border-b border-gray-100">
-                    <td className="py-2 px-3 text-gray-900">{row.interval}</td>
+                    <td className="py-2 px-3 text-gray-900">{INTERVAL_LABELS[row.interval] ?? row.interval}</td>
                     <td className="py-2 px-3 text-right text-gray-700">{row.count}</td>
                     <td className="py-2 px-3 text-right text-gray-700">
-                      {row.avgPersonnel.toFixed(1)}
+                      {row.count > 0 ? row.avgPersonnel.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '–'}
                     </td>
                     <td className="py-2 px-3 text-center">
-                      <Badge variant={getRiskBadgeVariant(row.risk)}>{row.risk}</Badge>
+                      {row.count > 0 ? (
+                        <Badge variant={getRiskBadgeVariant(row.risk)}>{row.risk}</Badge>
+                      ) : (
+                        <span className="text-gray-400">–</span>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -276,15 +305,18 @@ export function StatisticsPage() {
         <Card title="Einsätze nach Wochentag">
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.byDayOfWeek}>
+              <BarChart data={weekdayData}>
                 <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="day" />
+                <XAxis dataKey="tag" interval={0} />
                 <YAxis allowDecimals={false} />
-                <Tooltip />
+                <Tooltip labelFormatter={(_label, payload) => payload?.[0]?.payload.day ?? _label} />
                 <Legend />
                 <Bar dataKey="frueh" name="Früh (06-14)" stackId="a" fill="#3b82f6" />
                 <Bar dataKey="mittag" name="Mittag (14-22)" stackId="a" fill="#f59e0b" />
                 <Bar dataKey="spaet" name="Spät (22-06)" stackId="a" fill="#6366f1" />
+                {hasNoTime && (
+                  <Bar dataKey="ohneZeit" name="ohne Alarmzeit" stackId="a" fill="#9ca3af" />
+                )}
               </BarChart>
             </ResponsiveContainer>
           </div>
