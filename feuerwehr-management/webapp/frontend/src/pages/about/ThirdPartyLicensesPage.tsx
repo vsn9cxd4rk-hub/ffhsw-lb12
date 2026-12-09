@@ -12,7 +12,7 @@ interface Library {
   via?: string;
 }
 
-// Versions as installed via package-lock.json (Release 1.5.1). Keep in sync when
+// Versions as installed via package-lock.json (Release 1.5.3). Keep in sync when
 // updating dependencies; build tools are listed because they ship code into the bundle.
 const libraries: Library[] = [
   // Frontend
@@ -38,7 +38,7 @@ const libraries: Library[] = [
   // Bundled through the libraries above, with licenses other than MIT
   { name: 'React Aria', version: '3.53.1', license: 'Apache-2.0', url: 'https://react-spectrum.adobe.com/react-aria/', category: 'frontend', via: '@headlessui/react' },
   { name: 'React Stately', version: '3.51.0', license: 'Apache-2.0', url: 'https://react-spectrum.adobe.com/react-stately/', category: 'frontend', via: '@headlessui/react' },
-  { name: 'DOMPurify', version: '3.4.18', license: 'MPL-2.0 OR Apache-2.0', url: 'https://github.com/cure53/DOMPurify', category: 'frontend', via: 'jsPDF' },
+  { name: 'DOMPurify', version: '3.5.1', license: 'MPL-2.0 OR Apache-2.0', url: 'https://github.com/cure53/DOMPurify', category: 'frontend', via: 'jsPDF' },
   { name: 'pako', version: '2.2.0', license: 'MIT AND Zlib', url: 'https://github.com/nodeca/pako', category: 'frontend', via: 'jsPDF' },
   { name: 'D3 (d3-array, d3-scale, d3-shape u. a.)', version: '3.x / 4.x', license: 'ISC', url: 'https://d3js.org', category: 'frontend', via: 'Recharts' },
   { name: 'victory-vendor', version: '37.4.1', license: 'MIT AND ISC AND BSD-3-Clause', url: 'https://github.com/FormidableLabs/victory', category: 'frontend', via: 'Recharts' },
