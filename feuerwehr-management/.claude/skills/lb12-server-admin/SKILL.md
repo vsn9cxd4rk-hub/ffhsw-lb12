@@ -18,7 +18,7 @@ Auf `pcffwhswlb12-1` als `lb12admin` (nur lesend, unter einer Minute; -2/-3 per 
 
 Jede WARN- und FEHLER-Zeile an der Quelle nachgehen, bevor sie gemeldet wird. Antwort an den Nutzer:
 zuerst das Gesamturteil, dann je Rechner Dienste und Backups, dann Auffälligkeiten mit Vorschlag.
-Auch nennen, was nicht prüfbar war (INFO-Zeilen, z. B. fehlende smartmontools).
+Auch nennen, was nicht prüfbar war (INFO-Zeilen, z. B. fehlendes `smartctl`).
 
 ## Rechner und Abläufe
 
@@ -26,7 +26,7 @@ Auch nennen, was nicht prüfbar war (INFO-Zeilen, z. B. fehlende smartmontools).
 | --- | --- |
 | -1 | produktiv; erstellt die Backups; sshd ist aus |
 | -2 | Backup-Host, spielt das Backup nächtlich ein |
-| -3 | wie -2, zusätzlich Langzeitarchiv auf externer Platte `/mnt/archiv` und smartd |
+| -3 | wie -2, zusätzlich Langzeitarchiv auf externer Platte `/mnt/archiv` |
 
 | Zeit | Wo | Was | Log |
 | --- | --- | --- | --- |
@@ -37,6 +37,9 @@ Auch nennen, was nicht prüfbar war (INFO-Zeilen, z. B. fehlende smartmontools).
 | 06:00 | -3 | `archive-backup.sh` | `archiv.log` |
 | 06:30 | -2 | `prune-backups.sh` | `prune.log` |
 | So 05:00 | alle | `os-update.sh`, startet nie selbst neu | `/var/log/os-update.log` |
+
+`smartd` läuft auf allen drei Rechnern (`/etc/smartd.conf`: täglich 12 Uhr Kurztest, monatlich Langtest);
+Warnungen übernimmt `check-health.sh` ins `health.log`.
 
 Logs ohne Pfad liegen in `/var/log/feuerwehrmanagement/`. Cron-Einträge stehen je nach Rechner in
 `crontab -l`, `sudo crontab -l` oder `/etc/cron.d/`. Quellen der Skripte: `deploy/scripts/`;

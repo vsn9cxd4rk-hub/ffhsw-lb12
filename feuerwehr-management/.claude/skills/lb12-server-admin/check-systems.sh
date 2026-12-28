@@ -23,9 +23,8 @@ probe() {
   info "$(uname -r), $(uptime -p)"
   out=$(systemctl --failed --no-legend --plain | awk '{print $1}' | xargs)
   [[ -z $out ]] && ok "keine fehlgeschlagenen Dienste" || err "fehlgeschlagene Dienste: $out"
-  local services="nginx mariadb cronie pm2-lb12admin avahi-daemon"
+  local services="nginx mariadb cronie pm2-lb12admin avahi-daemon smartd"
   [[ $nr != 1 ]] && services+=" sshd"
-  [[ $nr == 3 ]] && services+=" smartd"
   out=""
   for s in $services; do systemctl is-active --quiet "$s" || out+=" $s"; done
   [[ -z $out ]] && ok "Dienste aktiv: $services" || err "Dienste nicht aktiv:$out"
@@ -53,8 +52,9 @@ probe() {
     [[ -z $out ]] && ok "btrfs ohne Fehlerzähler" || err "btrfs: $out"
     if command -v smartctl >/dev/null; then
       for f in $(lsblk -dnbo NAME,TYPE,SIZE | awk '$2=="disk" && $3>0 && $1!~/^zram/ {print $1}'); do
-        out=$(sudo -n smartctl -HA "/dev/$f" 2>&1)
+        out=$(sudo -n smartctl -HA -l selftest "/dev/$f" 2>&1)
         if ! grep -qE 'PASSED|: OK' <<<"$out"; then err "SMART /dev/$f nicht PASSED"
+        elif grep -qE '^# 1 .*(failure|Fatal)' <<<"$out"; then err "SMART /dev/$f: letzter Selbsttest fehlgeschlagen (smartctl -a /dev/$f)"
         elif awk '($1==5||$1==187||$1==197||$1==198) && $10+0>0 {b=1} END{exit !b}' <<<"$out"; then warn "SMART /dev/$f: defekte Sektoren gezählt"
         else ok "SMART /dev/$f PASSED, keine defekten Sektoren"; fi
       done
